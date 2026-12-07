@@ -14,7 +14,7 @@
 | 📊 **评测驱动调参** | 自带 `eval_retrieval.py`（15 条评测问题 + 4 条负样本），切块参数和拒答阈值都是比出来的，不是拍脑袋定的 |
 | 🔗 **引用溯源** | 每个片段带 `文件名 #序号`，Prompt 要求模型标注 `[1][2]`，界面同步展示来源与相似度 |
 | 🚫 **低分拒答** | 最高相似度低于阈值时直接返回「资料中未找到」，不调用大模型（省钱 + 压幻觉） |
-| ⚡ **双层缓存** | `@st.cache_resource` 缓存模型与向量矩阵，二次提问免去 90MB 模型重载 |
+| ⚡ **双层缓存** | `@st.cache_resource` 缓存模型与向量矩阵，二次提问免去 90MB 模型重载；缓存键含知识库指纹，换文档不用重启 |
 | 🧩 **逻辑与 UI 分离** | 检索/生成全在 `rag_core.py`，网页版与命令行版共用同一套逻辑 |
 
 ---
@@ -26,14 +26,22 @@
 ├── rag_core.py                       # ⭐ 核心：切块 / 编码 / 检索 / 生成（无 UI，可单独测试）
 ├── app.py                            # Streamlit 网页版（带来源面板与阈值滑块）
 ├── rag_folder.py                     # 命令行版（支持 --ask 单次提问）
-├── eval_retrieval.py                 # 检索效果评测：hit@1 / hit@3 / hit@5 + 拒答率
+├── eval_retrieval.py                 # V4 检索评测：15 条问题 + 4 条负样本
+├── eval_retrieval_v5.py              # V5 检索评测：40 正 + 10 负，支持 hybrid 模式
+├── eval_llm_rerank.py                # V5 实验：向量召回 + LLM 重排/可答性判断
+├── hybrid_retrieval.py               # V5 可选：BM25 + 向量 RRF 融合（默认不启用）
+├── llm_rerank.py                     # V5 可选：LLM 重排 + answerable 判断（默认不启用）
 ├── knowledge_base/                   # 知识库：放 .txt 就会被自动读入
 │   ├── 产品手册.txt                   #   智净X3 完整产品手册（约 3100 字）
 │   ├── 公司介绍.txt                   #   品牌背景 / 发展历程 / 核心优势
 │   ├── 常见问题.txt                   #   20 条高频 FAQ
 │   └── 智净X3产品推销话术.txt           #   导购 / 直播 / 朋友圈话术
+├── tests/                            # 单元测试：切块 / 检索拒答 / Prompt 组装 / rerank 解析
+├── eval_results/                      # 评测结果 JSON（*cache*.json 不入库）
 ├── product_manual.txt                # 历史遗留：V1 单文档版的知识库（保留作对比）
 ├── requirements.txt
+├── .env.example                      # 配置模板，复制成 .env 后填 Key
+├── .github/workflows/ci.yml          # CI：Python 3.12/3.13 上跑单测与知识库冒烟
 ├── .devcontainer/                    # GitHub Codespaces 配置
 └── .env                              # API Key（本地自建，已被 .gitignore 排除）
 ```
@@ -46,7 +54,7 @@
 |---|---|---|
 | 文本向量化 | `sentence-transformers` + `BAAI/bge-small-zh-v1.5` | 512 维，本地 CPU 运行，首次约 95MB |
 | 相似度检索 | `numpy` 手写余弦相似度 | 向量先 L2 归一化，点积即余弦，`argsort` 取 top-k |
-| 大模型 | DeepSeek API（`deepseek-v4-flash`） | OpenAI 兼容的 ChatCompletions 接口 |
+| 大模型 | DeepSeek API（`deepseek-chat`） | OpenAI 兼容的 ChatCompletions 接口；实测 `deepseek-chat` 是非思考版（≈0.7s/57 token），`deepseek-v4-flash` 默认带思考过程（≈1.1s/143 token），RAG 摘要不需要，故选前者 |
 | Web 框架 | Streamlit | `cache_resource` 缓存模型、`st.form` 合并交互、`ProgressColumn` 展示相似度 |
 | 评测 | `eval_retrieval.py` | 关键词匹配做弱标签，不依赖模型打分，结果稳定可复现 |
 
@@ -55,7 +63,9 @@
 ## 🧠 它是怎么工作的
 
 ```
-① 切块   按段落/编号/表格行拿到结构块 → 不足 90 字才与相邻块合并 → 硬上限 200 字，重叠 40 字
+① 切块   按段落/编号/表格行拿到结构块 → 不足 90 字才与相邻块合并 → 目标 200 字
+         目标不是硬上限：一整句超长时整句保留（实测 78 段里 7 段 >200 字，最长 249 字）；
+         相邻片段重叠 12~40 字（取上一段尾部并裁到整行起点）
          每个片段记下出处（文件名 + 序号），这是引用溯源的基础
 ② 编码   bge-small-zh-v1.5 把每个片段编码成 512 维向量并 L2 归一化 → 矩阵 (N, 512)
 ③ 提问   问题同样编码成 512 维向量
@@ -152,16 +162,20 @@
 ## 🔧 快速开始
 
 ```bash
+# 环境：Python 3.12 / 3.13（开发机 3.12；3.14 未验证）
 pip install -r requirements.txt
 
-# 配置 Key：新建 .env（已被 .gitignore 排除）
-DEEPSEEK_API_KEY=sk-你的真实Key
+# 配置 Key：复制模板再填真实值（.env 已被 .gitignore 排除，不会被提交）
+# Windows 直接手动复制一份 .env.example 改名为 .env
+cp .env.example .env
+#   然后编辑 .env：DEEPSEEK_API_KEY=sk-你的真实Key
 
 streamlit run app.py                        # 网页版
 python rag_folder.py                         # 命令行交互
 python rag_folder.py --ask "电池能用多久"     # 只问一次
-python eval_retrieval.py --verbose           # 跑评测，看 hit@1/hit@5
-python eval_retrieval.py --size 150 --pack-until 70   # 试别的切块参数
+python eval_retrieval_v5.py --verbose        # 50 条评测，看 hit@1/hit@5
+python eval_retrieval_v5.py --size 150 --pack-until 70   # 试别的切块参数
+pytest -q                                    # 单元测试（假模型，不需要下载向量模型）
 ```
 
 > 国内网络：`rag_core.py` 顶部已设置 `HF_ENDPOINT=https://hf-mirror.com`，首次下载模型走镜像。
@@ -187,8 +201,12 @@ python eval_retrieval.py --size 150 --pack-until 70   # 试别的切块参数
 | 方案 | hit@1 | hit@3 | hit@5 | MRR@5 | 负样本拒答 | 正样本误拒 |
 |---|---|---|---|---|---|---|
 | V4 纯向量（baseline） | 82.5% | 95.0% | 100% | 0.890 | 3/10 | 0/40 |
-| + BM25/RRF（权重 0.3） | 80.0% | 87.5% | 97.5% | 0.859 | 4/10 | 0/40 |
+| + BM25/RRF（权重 0.3） | 80.0% | 87.5% | 97.5% | 0.859 | 3/10 | 0/40 |
 | + LLM rerank | **100%** | **100%** | **100%** | **1.000** | **10/10** | 0/40 |
+
+> 三行数字都能用 `eval_results/*.json` 复现（2026-12-07 重跑校验过，baseline 与 rerank 完全一致）。
+> BM25/RRF 的问题不是"拒答变差"，而是**排序掉点**：hit@5 从 100% 掉到 97.5%（少命中 1 条），
+> 说明在这个 78 片段的小语料上，关键词通道会把"电池""刷头"这类高频词当强信号。
 
 **结论**：
 - 扩到 40 正 + 10 负后，0.40 阈值只拦下 3/10 负样本——**单一分数阈值不够**；
@@ -211,6 +229,9 @@ python eval_retrieval.py --size 150 --pack-until 70   # 试别的切块参数
 4. **单轮问答**：没有多轮对话历史，追问"那它呢"会失效。
 5. **只支持 .txt**：PDF / Word / 网页需要额外的解析层。
 6. **索引不落盘**：每次启动都要重新编码（78 个片段约 1 秒，暂时无感；文档变多后需要 Chroma 或缓存到磁盘）。
+7. **切块没有真正的"硬上限"**：200 字是目标值，一整句超过 200 字时会整句保留
+   （当前 78 段里有 7 段超过 200 字，最长 249 字），因为按字数硬切会把题干和答案切开。
+   要改成严格上限，需要先确认检索指标不下降。
 
 ---
 

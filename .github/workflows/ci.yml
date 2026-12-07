@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: 安装测试依赖
+        # 故意不装 sentence-transformers / torch：单元测试用假模型替代向量模型，
+        # 装了只会让 CI 多花 2~3 分钟。真正跑评测请在本机按 requirements.txt 装。
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy requests python-dotenv jieba rank-bm25 pytest streamlit
+
+      - name: 语法检查
+        run: python -m compileall -q app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_retrieval.py eval_retrieval_v5.py eval_llm_rerank.py
+
+      - name: 单元测试
+        run: pytest -q
+
+      - name: 知识库冒烟检查（真实文档能否切出片段）
+        run: python -c "import rag_core as r; c = r.load_chunks(); assert c, 'knowledge_base 为空'; print(f'{len(c)} 个片段，最长 {max(len(x.text) for x in c)} 字')"

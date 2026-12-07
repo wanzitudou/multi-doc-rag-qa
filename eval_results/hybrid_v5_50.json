@@ -11,25 +11,25 @@
   "overall": {
     "n_positive": 40,
     "n_negative": 10,
-    "hit@1": 0.825,
+    "hit@1": 0.8,
     "hit@3": 0.875,
-    "hit@5": 0.95,
-    "mrr@5": 0.8620833333333333
+    "hit@5": 0.975,
+    "mrr@5": 0.8587499999999999
   },
   "refusal": {
-    "neg_refused": 4,
+    "neg_refused": 3,
     "neg_total": 10,
-    "pos_refused": 2,
+    "pos_refused": 0,
     "pos_total": 40,
-    "precision": 0.6666666666666666,
-    "recall": 0.4,
-    "false_negative": 6
+    "precision": 1.0,
+    "recall": 0.3,
+    "false_negative": 7
   },
   "scores": {
-    "pos_min": 0.32216328382492065,
-    "pos_mean": 0.6373857125639916,
-    "neg_max": 0.6268289089202881,
-    "neg_mean": 0.43855796158313753
+    "pos_min": 0.38603997230529785,
+    "pos_mean": 0.6467911258339882,
+    "neg_max": 0.6466771364212036,
+    "neg_mean": 0.4564139634370804
   },
   "per_doc": {
     "产品手册": {
@@ -37,7 +37,7 @@
       "hit@1": 0.7857142857142857,
       "hit@3": 0.7857142857142857,
       "hit@5": 0.9285714285714286,
-      "rr": 0.8142857142857143
+      "rr": 0.8178571428571428
     },
     "常见问题": {
       "n": 12,
@@ -49,49 +49,40 @@
     "公司介绍": {
       "n": 7,
       "hit@1": 0.8571428571428571,
-      "hit@3": 0.8571428571428571,
-      "hit@5": 0.8571428571428571,
-      "rr": 0.8571428571428571
+      "hit@3": 1.0,
+      "hit@5": 1.0,
+      "rr": 0.9285714285714286
     },
     "推销话术": {
       "n": 7,
-      "hit@1": 0.7142857142857143,
-      "hit@3": 0.8571428571428571,
+      "hit@1": 0.5714285714285714,
+      "hit@3": 0.7142857142857143,
       "hit@5": 1.0,
-      "rr": 0.7976190476190476
+      "rr": 0.7000000000000001
     }
   },
   "misses": [
     {
-      "question": "电池能用多久",
+      "question": "充满电要充多久",
       "doc": "产品手册",
-      "top1_source": "产品手册.txt",
-      "top1_text": "80~90次，电池循环远低于设计上限（500次），所以三年内电池衰减可忽略不计。"
-    },
-    {
-      "question": "公司总部在哪里",
-      "doc": "公司介绍",
-      "top1_source": "产品手册.txt",
-      "top1_text": "3的设计逻辑、性能边界与正确使用方式，让每一次刷牙都“看得见效果，算得清成本”。"
+      "top1_source": "常见问题.txt",
+      "top1_text": "或正畸后；牙龈按摩（脉冲变频）促进血液循环。建议初次使用从敏感呵护模式开始适应。"
     }
   ],
-  "positive_refused": [
-    "你们公司叫什么名字",
-    "公司总部在哪里"
-  ],
+  "positive_refused": [],
   "positive_details": [
     {
       "question": "电池能用多久",
       "doc": "产品手册",
-      "rank": null,
-      "top1_score": 0.6766,
+      "rank": 5,
+      "top1_score": 0.7272,
       "refused": false
     },
     {
       "question": "充满电要充多久",
       "doc": "产品手册",
-      "rank": 5,
-      "top1_score": 0.662,
+      "rank": null,
+      "top1_score": 0.6695,
       "refused": false
     },
     {
@@ -132,7 +123,7 @@
     {
       "question": "深层抛光模式多久用一次",
       "doc": "产品手册",
-      "rank": 5,
+      "rank": 4,
       "top1_score": 0.6632,
       "refused": false
     },
@@ -154,7 +145,7 @@
       "question": "温度低于零度续航会变短吗",
       "doc": "产品手册",
       "rank": 1,
-      "top1_score": 0.6345,
+      "top1_score": 0.6524,
       "refused": false
     },
     {
@@ -267,7 +258,7 @@
       "doc": "公司介绍",
       "rank": 1,
       "top1_score": 0.386,
-      "refused": true
+      "refused": false
     },
     {
       "question": "公司是哪一年成立的",
@@ -279,9 +270,9 @@
     {
       "question": "公司总部在哪里",
       "doc": "公司介绍",
-      "rank": null,
-      "top1_score": 0.3222,
-      "refused": true
+      "rank": 2,
+      "top1_score": 0.4686,
+      "refused": false
     },
     {
       "question": "公司的电机驱动算法叫什么",
@@ -314,8 +305,8 @@
     {
       "question": "这款牙刷卖多少钱",
       "doc": "推销话术",
-      "rank": 3,
-      "top1_score": 0.641,
+      "rank": 5,
+      "top1_score": 0.7232,
       "refused": false
     },
     {
@@ -335,15 +326,15 @@
     {
       "question": "顾客嫌贵怎么回应",
       "doc": "推销话术",
-      "rank": 4,
-      "top1_score": 0.4221,
+      "rank": 5,
+      "top1_score": 0.4818,
       "refused": false
     },
     {
       "question": "顾客说普通牙刷够用怎么回应",
       "doc": "推销话术",
-      "rank": 1,
-      "top1_score": 0.6069,
+      "rank": 2,
+      "top1_score": 0.6187,
       "refused": false
     },
     {
@@ -364,9 +355,9 @@
   "negative_details": [
     {
       "question": "今天天气怎么样",
-      "top1_score": 0.3346,
-      "top1_source": "产品手册.txt",
-      "top1_text": "❌ 禁止浸泡在浴缸/热水/肥皂水中超过30分钟  注意\t热水蒸汽（＞50℃）可能",
+      "top1_score": 0.391,
+      "top1_source": "常见问题.txt",
+      "top1_text": "天；用敏感呵护可延长至50天左右。低温（＜0℃）会缩短约10%，恢复室温后回升。",
       "refused": true
     },
     {
@@ -392,16 +383,16 @@
     },
     {
       "question": "智净X3的CEO叫什么名字",
-      "top1_score": 0.6268,
-      "top1_source": "智净X3产品推销话术.txt",
-      "top1_text": "智净X3 智能声波电动牙刷 —— 推销话术合集 （适用场景：线下导购 / 直播带",
+      "top1_score": 0.6467,
+      "top1_source": "公司介绍.txt",
+      "top1_text": "- 2022年 扩建研发中心，启动X3项目，针对四大使用场景深度定制  - 20",
       "refused": false
     },
     {
       "question": "这款牙刷有几种颜色",
-      "top1_score": 0.5809,
+      "top1_score": 0.5945,
       "top1_source": "智净X3产品推销话术.txt",
-      "top1_text": "“您好，看一下这款智净X3电动牙刷。  首先问您一个问题：您家里的牙刷，是不是经",
+      "top1_text": "分钟3万多次，相当于手动刷一分钟的清洁效果，电动只刷两分钟就做到，省时又干净。”",
       "refused": false
     },
     {
@@ -413,9 +404,9 @@
     },
     {
       "question": "能连接手机 App 吗",
-      "top1_score": 0.4213,
+      "top1_score": 0.51,
       "top1_source": "常见问题.txt",
-      "top1_text": "A12：可能是刷头未安装到位触发了安全锁，请重新插拔刷头，听到“咔嗒”声即可。 ",
+      "top1_text": "A18：扫描包装内二维码一键报修，顺丰上门取件，往返包邮，非常便捷。  Q19：",
       "refused": false
     },
     {
@@ -430,7 +421,7 @@
       "top1_score": 0.3853,
       "top1_source": "公司介绍.txt",
       "top1_text": "5. 全国联保售后网络，2年整机质保，顺丰上门取送，售后无忧。  发展历程：  ",
-      "refused": true
+      "refused": false
     }
   ]
 }

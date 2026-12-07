@@ -52,11 +52,14 @@ class HybridHit:
 @dataclass
 class BM25Index:
     chunks: list[rag.Chunk]
-    bm25: BM25Okapi
+    bm25: BM25Okapi | None
     tokens: list[list[str]]
 
 
 def build_bm25(chunks: list[rag.Chunk]) -> BM25Index:
+    """建 BM25 索引。空语料直接返回空索引（BM25Okapi 对空语料会除零）。"""
+    if not chunks:
+        return BM25Index(chunks=[], bm25=None, tokens=[])
     tokens = [tokenize(c.text) for c in chunks]
     return BM25Index(chunks=chunks, bm25=BM25Okapi(tokens), tokens=tokens)
 
@@ -81,6 +84,9 @@ def search_hybrid(
 
     `min_score` 仍然作用在"最高余弦分"上；RRF 分数只用于排序。
     """
+    if not index.chunks or bm25_index.bm25 is None:
+        return [], True
+
     vector_hits = _vector_ranked(question, index, candidates)
     cosine_by_id = {id(h.chunk): h.score for h in vector_hits}
 
@@ -113,6 +119,9 @@ def search_hybrid(
         )
         for key, score in ordered
     ]
-    max_cosine = max((h.cosine for h in hits), default=0.0)
-    refused = bool(min_score > 0 and (not hits or max_cosine < min_score))
+    # 拒答要看"向量路 top-1 的余弦分"，而不是融合结果前 top_k 里的最大余弦分：
+    # BM25 有可能把向量 top-1 挤出 top_k，那样拿剩余片段的最大分去比阈值，
+    # 明明资料里有答案也会被判成"不可答"（误拒）。
+    vector_top1_cosine = vector_hits[0].score if vector_hits else 0.0
+    refused = bool(min_score > 0 and (not hits or vector_top1_cosine < min_score))
     return hits, refused

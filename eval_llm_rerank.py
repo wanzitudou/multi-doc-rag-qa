@@ -36,7 +36,9 @@ def main() -> None:
         raise SystemExit("未配置 DEEPSEEK_API_KEY")
 
     chunks = rag.load_chunks(rag.KNOWLEDGE_DIR)
-    model = rag.load_model()
+    if not chunks:
+        raise SystemExit(f"`{rag.KNOWLEDGE_DIR}` 下没有可评测的片段，请先放 .txt 文档。")
+    model = rag.load_model(strict=True)
     index = rag.build_index(chunks, model)
 
     details = []

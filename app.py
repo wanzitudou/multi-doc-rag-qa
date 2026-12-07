@@ -18,8 +18,13 @@ st.set_page_config(page_title="多文档智能问答", page_icon="📚", layout=
 
 # ---------------- 缓存 ----------------
 @st.cache_resource(show_spinner=False)
-def get_index(size: int, overlap: int, pack_until: int) -> rag.Index:
-    """模型 + 切块 + 向量矩阵一起缓存：这是一次性重活，只做一次。"""
+def get_index(fingerprint: str, size: int, overlap: int, pack_until: int) -> rag.Index:
+    """模型 + 切块 + 向量矩阵一起缓存：这是一次性重活，只做一次。
+
+    第一个参数 `fingerprint` 看起来没用，但它是缓存键的一部分：
+    知识库文件变了 → 指纹变 → Streamlit 认为这是"另一次调用" → 自动重建索引。
+    没有它的话，改了文档还得手动重启才能生效。
+    """
     model = rag.load_model()
     return rag.build_index_from_folder(model, rag.KNOWLEDGE_DIR, size, overlap, pack_until)
 
@@ -49,12 +54,24 @@ with st.sidebar:
                           help="最高相似度低于该值时直接拒答，避免把无关内容喂给模型。")
     show_sources = st.toggle("显示检索来源", value=True)
     st.divider()
-    st.caption(f"向量模型：`{rag.EMBED_MODEL}`")
+    st.caption(f"向量模型：`{rag.ACTIVE_EMBED_MODEL}`")
     st.caption(f"切块：{rag.CHUNK_SIZE} 字 / 重叠 {rag.CHUNK_OVERLAP} 字")
+    if rag.ACTIVE_EMBED_MODEL != rag.EMBED_MODEL:
+        st.warning(
+            f"中文模型 `{rag.EMBED_MODEL}` 没加载成功，当前在用英文兜底模型，"
+            "检索质量会明显下降（只适合演示）。",
+            icon=":material/warning:",
+        )
 
+    kb_files = sorted(glob.glob(os.path.join(rag.KNOWLEDGE_DIR, "*.txt")))
+    fingerprint = rag.knowledge_fingerprint(rag.KNOWLEDGE_DIR)
     with st.expander("知识库文件"):
-        for path in sorted(glob.glob(os.path.join(rag.KNOWLEDGE_DIR, "*.txt"))):
-            st.caption(f"· {os.path.basename(path)}")
+        if kb_files:
+            for path in kb_files:
+                st.caption(f"· {os.path.basename(path)}")
+            st.caption(f"共 {len(kb_files)} 个文件，指纹 `{fingerprint}`")
+        else:
+            st.caption(f"`{rag.KNOWLEDGE_DIR}/` 里还没有 .txt 文件。")
 
     if not get_api_key():
         st.warning("未检测到 DEEPSEEK_API_KEY，将无法生成回答。", icon=":material/key_off:")
@@ -74,23 +91,34 @@ if submitted:
         answer_slot.warning("请先输入一个问题。", icon=":material/edit:")
     else:
         with st.spinner("正在检索…首次运行需要加载向量模型，大约 20 秒。"):
-            index = get_index(rag.CHUNK_SIZE, rag.CHUNK_OVERLAP, rag.PACK_UNTIL)
+            index = get_index(fingerprint, rag.CHUNK_SIZE, rag.CHUNK_OVERLAP, rag.PACK_UNTIL)
             hits, refused = rag.search(q, index, top_k=top_k, min_score=min_score)
 
-        if refused:
+        if not index.chunks:
+            # 空知识库：以前这里会走到下面的 hits[0] 而抛 IndexError，页面直接红屏
+            with answer_slot.container(border=True):
+                st.error(
+                    f"`{rag.KNOWLEDGE_DIR}/` 里没有读到任何片段，暂时无法回答。"
+                    "放一份 .txt 进去，刷新页面即可重建索引（缓存指纹会变）。",
+                    icon=":material/folder_off:",
+                )
+        elif refused:
             with answer_slot.container(border=True):
                 st.markdown(rag.REFUSAL)
-            st.caption(
-                f"最高相似度 {hits[0].score:.3f} 低于阈值 {min_score:.2f}，"
-                f"已跳过模型调用（省下一次 API 费用）。"
-            )
+            if hits:
+                st.caption(
+                    f"最高相似度 {hits[0].score:.3f} 低于阈值 {min_score:.2f}，"
+                    f"已跳过模型调用（省下一次 API 费用）。"
+                )
+            else:
+                st.caption("没有召回任何片段，直接拒答，未调用模型。")
         else:
             with st.spinner("正在生成回答…"):
                 answer = rag.generate(q, hits, get_api_key())
             with answer_slot.container(border=True):
                 st.markdown(answer)
 
-        if show_sources:
+        if show_sources and hits:
             st.subheader("检索来源")
             st.dataframe(
                 [

@@ -1,7 +1,16 @@
-streamlit
-requests
-python-dotenv
-sentence-transformers
-numpy
-jieba
-rank-bm25
+# 依赖精确锁定。验证环境：Windows 11 + Python 3.12.15（2026-12-07 全新 venv 实装通过）。
+# 这些版本同时提供 Python 3.11 / 3.13 的 wheel，但 numpy 2.5.5 要求 >=3.12，
+# 所以本项目最低 Python 版本定为 3.12；3.14 及以上未验证，建议用 3.12 或 3.13。
+#
+# 为什么锁版本：sentence-transformers / torch / transformers 之间是强耦合的，
+# 放开版本会出现"今天能跑、明天装不上"——演示前 pip 一升级就白干。
+#
+# 只锁直接依赖：torch、transformers、scipy 这些传递依赖由 PyPI 依赖解析决定；
+# 盲锁大包的精确版本，换台机器可能因为 CPU/CUDA wheel 不存在而直接装不上。
+streamlit==1.68.0
+requests==2.34.2
+python-dotenv==1.2.4
+sentence-transformers==6.3.0
+numpy==2.5.5
+jieba==0.42.1
+rank-bm25==0.2.2

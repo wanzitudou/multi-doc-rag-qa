@@ -27,6 +27,43 @@ DEFAULT_MODEL = os.getenv("RERANK_MODEL", "deepseek-chat")
 CACHE_PATH = os.getenv("RERANK_CACHE", "eval_results/llm_rerank_cache.json")
 MAX_CHUNK_CHARS = 280
 
+_TRUE_WORDS = {"true", "1", "yes", "y", "是", "可答", "可以回答", "answerable"}
+_FALSE_WORDS = {"false", "0", "no", "n", "否", "不可答", "无法回答", "no answer", "not answerable"}
+
+
+def _as_bool(value) -> bool | None:
+    """把模型返回的 `true` / `"false"` / 1 / "否" 统一成 bool；认不出来就返回 None。
+
+    直接写 `bool(data.get("answerable"))` 的坑：模型如果返回字符串 `"false"`，
+    `bool("false")` 是 True —— 资料里没有答案也会被判成"可答"，拒答指标全部虚高。
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        word = value.strip().lower()
+        if word in _TRUE_WORDS:
+            return True
+        if word in _FALSE_WORDS:
+            return False
+    return None
+
+
+def _parse_ranking(raw, n_hits: int) -> list[int]:
+    """只保留 1..n_hits 的整数编号；模型偶尔会在数组里塞 "2"、"#3" 这种脏数据。"""
+    if not isinstance(raw, list):
+        return []
+    ranking: list[int] = []
+    for item in raw:
+        try:
+            idx = int(str(item).lstrip("#").strip())
+        except (TypeError, ValueError):
+            continue
+        if 1 <= idx <= n_hits:
+            ranking.append(idx)
+    return ranking
+
 
 @dataclass
 class RerankOutcome:
@@ -98,8 +135,8 @@ def rerank(
     if key in cache:
         item = cache[key]
         return RerankOutcome(
-            _apply_ranking(hits, item.get("ranking", [])),
-            item.get("answerable"),
+            _apply_ranking(hits, _parse_ranking(item.get("ranking", []), len(hits))),
+            _as_bool(item.get("answerable")),
             item.get("reason", ""),
             item.get("usage", {}),
             True,
@@ -127,8 +164,8 @@ def rerank(
     try:
         content = resp.json()["choices"][0]["message"]["content"]
         data = json.loads(content)
-        ranking = [int(x) for x in data.get("ranking", []) if 1 <= int(x) <= len(hits)]
-        answerable = bool(data.get("answerable"))
+        ranking = _parse_ranking(data.get("ranking", []), len(hits))
+        answerable = _as_bool(data.get("answerable"))
         reason = str(data.get("reason", ""))[:120]
         usage = resp.json().get("usage", {})
     except (KeyError, IndexError, ValueError, TypeError):

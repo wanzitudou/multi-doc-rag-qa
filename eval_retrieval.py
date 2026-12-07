@@ -12,10 +12,7 @@
 from __future__ import annotations
 
 import argparse
-import glob
-import os
 import re
-import sys
 
 import rag_core as rag
 
@@ -46,11 +43,6 @@ NEGATIVE = [
     "红烧肉怎么做",
     "比特币现在什么价格",
 ]
-
-
-def hit_at(question: str, pattern: str, index, k: int) -> bool:
-    hits, _ = rag.search(question, index, top_k=k)
-    return any(re.search(pattern, h.chunk.text) for h in hits)
 
 
 def evaluate(index, top_k: int = 5, min_score: float = 0.0) -> dict:
@@ -96,11 +88,13 @@ def main() -> None:
     args = ap.parse_args()
 
     chunks = rag.load_chunks(rag.KNOWLEDGE_DIR, args.size, args.overlap, args.pack_until)
+    if not chunks:
+        raise SystemExit(f"`{rag.KNOWLEDGE_DIR}` 下没有可评测的片段，请先放 .txt 文档。")
     lens = [len(c.text) for c in chunks]
     print(f"切块: size={args.size} overlap={args.overlap} pack_until={args.pack_until}"
           f" → {len(chunks)} 段, 平均 {sum(lens) / len(lens):.0f} 字, 最长 {max(lens)}")
 
-    model = rag.load_model()
+    model = rag.load_model(strict=True)
     index = rag.build_index(chunks, model)
 
     m = evaluate(index, args.top_k, args.min_score)

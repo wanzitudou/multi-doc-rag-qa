@@ -22,8 +22,8 @@ FALLBACK_MODEL = "all-MiniLM-L6-v2"          # 中文模型下载失败时的兜
 KNOWLEDGE_DIR = os.getenv("KNOWLEDGE_DIR", "knowledge_base")
 # 下面三个参数由 eval_retrieval.py 在 15 条评测问题上比出来的（见 README「参数是怎么定的」）：
 # 200/40/90 这组 hit@1 = 80%、hit@5 = 100%，优于 300/50 和 400/60 两组。
-CHUNK_SIZE = 200                              # 每个片段的目标字数上限
-CHUNK_OVERLAP = 40                            # 相邻片段重叠字数
+CHUNK_SIZE = 200                              # 切块的"目标"字数：整句优先，超长句宁可超也不拆句
+CHUNK_OVERLAP = 40                            # 重叠窗口上限（实际 12~40 字，见 split_text 注释）
 PACK_UNTIL = 90                               # 当前片段不足这么多字时才允许并入下一块
 MIN_CHUNK_LEN = 30                            # 过短的片段直接丢弃
 DEFAULT_TOP_K = 5
@@ -36,6 +36,10 @@ REQUEST_TIMEOUT = 30
 # bge-zh v1.5 已经不需要给 query 加检索指令；实测加了反而让相关/无关的分数间隔变小。
 # 如果换成 v1 版模型，可以用环境变量 QUERY_PREFIX 打开。
 QUERY_PREFIX = os.getenv("QUERY_PREFIX", "")
+
+# 实际加载成功的模型名。正常情况下等于 EMBED_MODEL；一旦回退，界面会显式提示，
+# 免得"看着是中文模型、跑的其实是英文模型"。
+ACTIVE_EMBED_MODEL = EMBED_MODEL
 
 REFUSAL = "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？"
 
@@ -122,6 +126,14 @@ def split_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP,
     策略是"结构优先、尺寸兜底"：先按段落/编号/表格行拿到结构块，只有当当前片段
     还不足 pack_until 字时才并入下一块 —— 这样 FAQ 的一条问答不会被塞进同一段，
     而短句又不会各自成段。
+
+    关于`size`：它是**目标**而不是硬上限。`_split_long` 只在句子边界处切，
+    所以"一整句就超过 size"时这一句会被完整保留（当前语料最长片段 249 字）。
+    拆句能省字数，但会把题干和答案切开，检索效果反而更差，所以这里选择不拆。
+
+    关于`overlap`：取上一段最后 `overlap` 字作为下一段的开头；如果这段尾部里含换行，
+    只保留第一个换行之后的部分（避免下一段从半行开始）。所以实际重叠是 12~40 字不等，
+    不是固定的 40 字——这一点写清楚，免得面试时被追问"重叠到底多少"。
     """
     pieces: list[str] = []
     for block in _blocks(text):
@@ -161,15 +173,48 @@ def load_chunks(folder: str = KNOWLEDGE_DIR,
     return chunks
 
 
+def knowledge_fingerprint(folder: str = KNOWLEDGE_DIR) -> str:
+    """给知识库拍个指纹：每个 .txt 的文件名 + 字节数 + 修改时间。
+
+    用途是当缓存键：改了/加了/删了文档，指纹就会变，缓存自然失效并重建索引，
+    不用重启 Streamlit。没用文件内容哈希是因为大文件每次全量读一遍太慢，
+    "大小 + 修改时间"已经足够区分正常情况下的人工改动。
+    """
+    import hashlib
+
+    parts: list[str] = []
+    for path in sorted(glob.glob(os.path.join(folder, "*.txt"))):
+        st = os.stat(path)
+        parts.append(f"{os.path.basename(path)}:{st.st_size}:{st.st_mtime_ns}")
+    raw = "|".join(parts)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12] if raw else "empty"
+
+
 # ---------------- 2. 向量化 ----------------
-def load_model(name: str = EMBED_MODEL):
-    """加载 embedding 模型；中文模型不可用时退回英文小模型并给出提示。"""
+def load_model(name: str = EMBED_MODEL, strict: bool = False):
+    """加载 embedding 模型。
+
+    `strict=False`（网页版/命令行）：中文模型加载失败时回退英文模型，保证还能演示；
+    `strict=True`（评测脚本）：直接抛错。因为英文模型跑出来的 hit@ 会掉到 30% 左右，
+    静默回退会让人误以为"改了代码效果变差"，排查半天。
+    """
     from sentence_transformers import SentenceTransformer
 
+    global ACTIVE_EMBED_MODEL
     try:
-        return SentenceTransformer(name)
+        model = SentenceTransformer(name)
+        ACTIVE_EMBED_MODEL = name
+        return model
     except Exception as exc:                      # 网络/磁盘/模型不存在
-        print(f"[warn] 加载 {name} 失败（{type(exc).__name__}），回退到 {FALLBACK_MODEL}")
+        if strict:
+            raise RuntimeError(
+                f"向量模型 {name} 加载失败（{type(exc).__name__}）：评测已中止。"
+                f"不会静默回退到 {FALLBACK_MODEL}，否则指标没有可比性。"
+            ) from exc
+        print(f"[warn] 加载 {name} 失败（{type(exc).__name__}），本次回退到 {FALLBACK_MODEL}：")
+        print("[warn] 英文模型对中文几乎没有区分度，检索效果会明显变差；")
+        print("[warn] 这只适合临时演示，不要用这个结果做评测或写进简历。")
+        ACTIVE_EMBED_MODEL = FALLBACK_MODEL
         return SentenceTransformer(FALLBACK_MODEL)
 
 
@@ -196,8 +241,12 @@ def search(question: str, index: Index, top_k: int = DEFAULT_TOP_K,
     """返回 (命中的片段, 是否应当拒答)。
 
     拒答条件是"最高分低于 min_score"，这样既能省下 API 调用，也能压住幻觉。
+    知识库为空时直接返回 ([], True)：调用方不必再判空，也就不会出现 hits[0] 崩掉。
     """
     import numpy as np
+
+    if not index.chunks:
+        return [], True
 
     q = index.model.encode(
         [QUERY_PREFIX + question],

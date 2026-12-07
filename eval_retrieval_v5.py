@@ -259,13 +259,15 @@ def main() -> None:
     args = ap.parse_args()
 
     chunks = rag.load_chunks(rag.KNOWLEDGE_DIR, args.size, args.overlap, args.pack_until)
+    if not chunks:
+        raise SystemExit(f"`{rag.KNOWLEDGE_DIR}` 下没有可评测的片段，请先放 .txt 文档。")
     lens = [len(c.text) for c in chunks]
     print(
         f"切块: size={args.size} overlap={args.overlap} pack_until={args.pack_until}"
         f" → {len(chunks)} 段, 平均 {sum(lens) / len(lens):.0f} 字, 最长 {max(lens)}"
     )
 
-    model = rag.load_model()
+    model = rag.load_model(strict=True)
     index = rag.build_index(chunks, model)
     bm25_index = hybrid.build_bm25(chunks) if args.retriever == "hybrid" else None
     retrieve = make_retriever(

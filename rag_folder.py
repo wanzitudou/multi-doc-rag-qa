@@ -27,7 +27,9 @@ def answer_once(question: str, index, args, api_key: str | None) -> None:
     show_sources(hits)
 
     if refused:
-        print(f"\n最高相似度 {hits[0].score:.3f} 低于阈值 {args.min_score:.2f}，直接拒答（未调用大模型）")
+        # 空知识库时 hits 是空列表，这里不能直接取 hits[0]
+        detail = f"最高相似度 {hits[0].score:.3f} 低于阈值 {args.min_score:.2f}" if hits else "没有召回任何片段"
+        print(f"\n{detail}，直接拒答（未调用大模型）")
         print(f"\n{rag.REFUSAL}")
         return
 
@@ -47,6 +49,10 @@ def main() -> None:
     print(f"正在加载向量模型 {rag.EMBED_MODEL} …")
     model = rag.load_model()
     index = rag.build_index_from_folder(model, args.folder)
+    if not index.chunks:
+        # 以前这里会继续往下走，在 sum(lens)/len(lens) 处 ZeroDivisionError
+        print(f"[错误] `{args.folder}` 下没有读到任何 .txt 片段，请先放一份文档进去。")
+        raise SystemExit(2)
     lens = [len(c.text) for c in index.chunks]
     print(f"知识库就绪：{len(index.chunks)} 个片段，平均 {sum(lens) / len(lens):.0f} 字，"
           f"耗时 {time.time() - t0:.1f}s")
