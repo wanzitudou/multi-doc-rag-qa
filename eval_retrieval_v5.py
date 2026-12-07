@@ -117,6 +117,7 @@ def evaluate(index, top_k: int = 5, min_score: float = 0.0, retrieve=None,
     rr_sum = 0.0
     misses: list[dict] = []
     pos_refused: list[str] = []
+    pos_scores: list[float] = []
     positive_details: list[dict] = []
     per_doc: dict[str, dict] = defaultdict(
         lambda: {"n": 0, "hit@1": 0, "hit@3": 0, "hit@5": 0, "rr": 0.0}
@@ -134,6 +135,9 @@ def evaluate(index, top_k: int = 5, min_score: float = 0.0, retrieve=None,
         h3 += ok3
         hk += ok5
         rr_sum += rr
+        # top-1 分数在这里顺手记下来：hits 已经按 top_k 排好，第 1 条与 top_k=1 时同一条，
+        # 不必为了算 pos_min/pos_mean 再检索一遍（原来这样多跑了 40 次检索）。
+        pos_scores.append(hits[0].score if hits else 0.0)
         if refused:
             pos_refused.append(q)
         positive_details.append(
@@ -181,11 +185,6 @@ def evaluate(index, top_k: int = 5, min_score: float = 0.0, retrieve=None,
                 "refused": refused,
             }
         )
-
-    pos_scores = []
-    for q, _, _ in EVAL_SET:
-        hits, _ = retrieve(q, 1, 0.0)
-        pos_scores.append(hits[0].score if hits else 0.0)
 
     true_positive = neg_refused
     false_positive = len(pos_refused)
