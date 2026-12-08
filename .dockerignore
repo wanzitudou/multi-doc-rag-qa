@@ -1,0 +1,18 @@
+# 构建上下文瘦身：这些都不该进镜像
+.git
+.gitignore
+.workbuddy
+.devcontainer
+.github
+data
+tests
+eval_results
+docs
+__pycache__
+*.pyc
+.venv
+venv
+*.md
+!requirements*.txt
+.env
+.streamlit

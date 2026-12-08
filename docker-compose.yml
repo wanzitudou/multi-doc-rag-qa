@@ -1,6 +1,9 @@
 # 一把起：`docker compose up --build`
 # - 向量库 / 历史 / 上传文件都落在 ./data（重启容器不丢）
-# - 模型缓存挂在命名卷上（第二次构建/启动不用重下 95MB）
+# - 模型已预热在镜像里（Dockerfile 的预下载步骤），所以不需要再挂 model 缓存卷
+# - 如果 Windows 上 bind mount 报 "database is locked"，把 ./data 换成命名卷：
+#     1) 下面的 volumes: 段取消注释
+#     2) api.volumes 改成 - chroma-data:/app/data
 services:
   api:
     build: .
@@ -17,10 +20,10 @@ services:
       CHROMA_DIR: /app/data/chroma
       MIN_SCORE: ${MIN_SCORE:-0.40}
     volumes:
+      # 只挂业务数据（向量库 / sqlite / 上传文件）。
+      # **不要**再挂一个卷到 /root/.cache/huggingface —— 镜像里已经把模型预热在那，
+      # 挂一个空卷上去会把预热的模型盖掉，启动时会重新下 95MB，等于白预热。
       - ./data:/app/data
-      - hf-cache:/root/.cache/huggingface
-    # Windows 上如果遇到 "database is locked"，把上面的 ./data 换成命名卷：
-    #   - chroma-data:/app/data
     restart: unless-stopped
     healthcheck:
       test:
@@ -35,6 +38,5 @@ services:
       retries: 3
       start_period: 60s
 
-volumes:
-  hf-cache:
-  # chroma-data:     # 需要时取消注释，并与上面的 ./data 替换
+# volumes:
+#   chroma-data:

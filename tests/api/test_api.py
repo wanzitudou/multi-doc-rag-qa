@@ -215,8 +215,8 @@ def test_vectors_survive_new_process(tmp_path: Path):
     assert {c.source for c in index.chunks} == {"资料.txt"}
 
 
-def test_cosine_distance_is_converted_back(tmp_path: Path):
-    """Chroma 返回的是距离（1-相似度），适配层必须换回相似度，否则 0.40 阈值方向就反了。"""
+def test_load_index_returns_similarity_scores(tmp_path: Path):
+    """主链路是"读回向量 + numpy 余弦"，分数就是相似度（不是距离），所以 > 0.95 而不是 ≈ 0。"""
     settings = Settings(data_dir=tmp_path / "data2", knowledge_dir=tmp_path / "kb2")
     store = VectorStore(settings.chroma_dir, collection="kb_cos")
     encoder = FakeEncoder()
@@ -226,6 +226,45 @@ def test_cosine_distance_is_converted_back(tmp_path: Path):
     store.upsert(chunks, embeddings, fingerprint="f", doc_id="d")
 
     index = store.load_index(encoder)
-    # 用同一段文本做 query：余弦应为 1.0。如果适配层忘了换算，这里会是 0.0 左右。
     hits, _ = rag.search(TEST_DOC, index, top_k=1, min_score=0.0)
     assert hits[0].score > 0.95
+
+
+def test_chroma_query_converts_distance_to_similarity(tmp_path: Path):
+    """走 Chroma 自己的 ANN 时，返回的 distance 必须换回相似度（1 − distance）。"""
+    settings = Settings(data_dir=tmp_path / "data3", knowledge_dir=tmp_path / "kb3")
+    store = VectorStore(settings.chroma_dir, collection="kb_ann")
+    encoder = FakeEncoder()
+
+    chunks = [rag.Chunk(text=TEST_DOC, source="a.txt", index=0),
+              rag.Chunk(text="今天天气不错，适合出门散步。", source="a.txt", index=1)]
+    embeddings = encoder.encode([c.text for c in chunks], normalize_embeddings=True)
+    store.upsert(chunks, embeddings, fingerprint="f", doc_id="d")
+
+    query_vector = encoder.encode([TEST_DOC], normalize_embeddings=True)[0]
+    nearest = store.query(query_vector, top_k=2)[0]
+
+    assert nearest["source"] == "a.txt" and nearest["index"] == 0
+    assert nearest["score"] > 0.95          # 同一段文本：相似度接近 1（距离接近 0）
+    # 若忘了换算，Chroma 会给出 0.0 左右的"距离"，这里会立刻失败
+
+
+def test_ann_query_agrees_with_numpy_ranking(tmp_path: Path):
+    """ANN（Chroma）与暴力检索（numpy）的 top-1 必须一致，否则"换存储"会悄悄改变结果。"""
+    settings = Settings(data_dir=tmp_path / "data4", knowledge_dir=tmp_path / "kb4")
+    store = VectorStore(settings.chroma_dir, collection="kb_agree")
+    encoder = FakeEncoder()
+
+    texts = [TEST_DOC, "今天天气不错，适合出门散步。", "电池标称续航 45 天，充满约 4.5 小时。"]
+    chunks = [rag.Chunk(text=t, source="a.txt", index=i) for i, t in enumerate(texts)]
+    embeddings = encoder.encode(texts, normalize_embeddings=True)
+    store.upsert(chunks, embeddings, fingerprint="f", doc_id="d")
+
+    question = "电池能用多久"
+    query_vector = encoder.encode([question], normalize_embeddings=True)[0]
+
+    ann_top = store.query(query_vector, top_k=1)[0]
+    hits, _ = rag.search(question, store.load_index(encoder), top_k=1, min_score=0.0)
+
+    assert (ann_top["source"], ann_top["index"]) == (hits[0].chunk.source, hits[0].chunk.index)
+    assert abs(ann_top["score"] - hits[0].score) < 1e-4

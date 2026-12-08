@@ -75,6 +75,42 @@ class VectorStore:
     def count(self) -> int:
         return int(self._col.count())
 
+    @staticmethod
+    def similarity_from_distance(distance: float) -> float:
+        """把 Chroma 的 cosine 距离换回相似度（距离 0 = 完全相同，2 = 完全相反）。"""
+        return 1.0 - float(distance)
+
+    def query(self, embedding, top_k: int = 5) -> list[dict]:
+        """直接走 Chroma 的 ANN 索引（**可选**路径，主链路不用）。
+
+        重要区分（这条曾经被我写错，特此写明）：
+        - 主链路 `rag.search()` 是"把 Chroma 里的向量读回内存，用 numpy 算余弦"，
+          那里根本没有 Chroma 传出的"距离"，因此**不存在**换算问题；
+        - 只有走到这个方法（让 Chroma 自己算近邻）时，返回的才是 `距离 = 1 − 相似度`，
+          必须在这里换回相似度，否则 0.40 这类阈值会完全反向。
+        """
+        result = self._col.query(
+            query_embeddings=[np.asarray(embedding, dtype=float).tolist()],
+            n_results=max(1, int(top_k)),
+            include=["distances", "documents", "metadatas"],
+        )
+        items: list[dict] = []
+        for chunk_id, distance, text, meta in zip(
+            result["ids"][0], result["distances"][0],
+            result["documents"][0], result["metadatas"][0],
+        ):
+            meta = meta or {}
+            items.append(
+                {
+                    "id": chunk_id,
+                    "score": self.similarity_from_distance(distance),
+                    "text": text or "",
+                    "source": meta.get("source", ""),
+                    "index": int(meta.get("index", 0)),
+                }
+            )
+        return items
+
     def load_index(self, model) -> rag.Index:
         """把落盘的片段读回成 `rag_core.Index`，让检索逻辑保持"纯 numpy 余弦"不变。"""
         data = self._col.get(include=["embeddings", "documents", "metadatas"])

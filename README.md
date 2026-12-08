@@ -242,9 +242,20 @@ uvicorn api.main:app --port 8000
 **Docker 一把起**
 
 ```bash
-docker compose up --build      # 约 3 分钟（含预下载模型）；之后 data/ 与模型缓存都持久化
+docker compose up --build      # 首次构建约 3–30 分钟（取决于网络，见下方说明）；之后改代码重建约 6 秒
 curl http://127.0.0.1:8000/health
 ```
+
+> **国内网络的两个坑（都实测过）**
+> 1. `docker build` 拉基础镜像报 `failed to fetch oauth token ... Bad Gateway`：
+>    Docker Hub 鉴权被挡。先从镜像站拉下来再打本地标签即可：
+>    ```bash
+>    docker pull docker.m.daocloud.io/library/python:3.12-slim
+>    docker tag docker.m.daocloud.io/library/python:3.12-slim python:3.12-slim
+>    ```
+> 2. `pip install torch --index-url .../whl/cpu` 下载 209MB 时反复 `SSL: UNEXPECTED_EOF`、
+>    实测花了 20 分钟（重试能续传，最终成功）。急的话把 Dockerfile 里那行换成阿里云镜像
+>    `https://mirrors.aliyun.com/pytorch-wheels/cpu`（实测可访问）。
 
 **接口一览**
 
@@ -276,9 +287,12 @@ curl -N -X POST http://127.0.0.1:8000/ask \
 1. **为什么选 Chroma 而不是 FAISS**：Chroma 在 Windows 上有 `cp39-abi3` 预编译 wheel，
    装 17 秒、不用 C++ 构建工具，且自带持久化 + 元数据过滤；代价是它把 `onnxruntime`
    一起装进来（约 200MB，而我们只用它存向量）。数据量到万级再考虑换 FAISS。
-2. **距离不是相似度**：collection 用 `hnsw:space=cosine` 时，`query` 返回的是
-   `距离 = 1 − 余弦相似度`。适配层统一换回相似度，否则 0.40 这个阈值的方向就反了
-   （测试 `test_cosine_distance_is_converted_back` 盯着这件事）。
+2. **距离不是相似度，但主链路里根本没有"距离"**：现在的检索是"把 Chroma 里的向量读回内存、
+   用 numpy 算余弦"（为了不改 `rag_core` 的语义），全程没有 Chroma 的 distance，
+   所以 0.40 天然就是相似度阈值。只有当你想让 Chroma 自己算近邻（`VectorStore.query()`）
+   时，返回的才是 `距离 = 1 − 余弦`，那里做了换算；
+   `test_chroma_query_converts_distance_to_similarity` 与
+   `test_ann_query_agrees_with_numpy_ranking` 保证"ANN 与暴力检索的分数、排序一致"。
 3. **增量更新的三层键**：文件指纹（内容 `sha1`）决定"要不要干活"；文档登记表决定
    "删哪些旧片段"；片段 id `{source}#{index}` 保证还能溯源到第几段。
    这里特意用**内容哈希**而不是 mtime——上传会把字节重写一遍，mtime 每次都变，用它做指纹就永远判不出 unchanged。
