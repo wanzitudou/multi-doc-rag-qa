@@ -1,0 +1,9 @@
+# 核心依赖：不含向量模型运行时（torch / sentence-transformers）。
+# 单元测试、CI、以及 Docker 构建的第一层都只用到这些，装得快、镜像也小。
+# 版本与 Python 支持范围说明见 requirements.txt（同一个维护口径）。
+streamlit==1.68.0
+requests==2.34.2
+python-dotenv==1.2.4
+numpy==2.2.6
+jieba==0.42.1
+rank-bm25==0.2.2

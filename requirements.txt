@@ -1,17 +1,17 @@
-# 依赖精确锁定。验证环境：Windows 11 + Python 3.11.17 与 3.12.15，两个全新 venv
-# 各自从零安装，并跑通单测（31 passed）与 50 条评测（82.5/95.0/100，数字一致）。
-# 三份材料都要求"注明 Python 3.11"，所以 numpy 特意压在 2.2.x（支持 3.10–3.13），
+# 完整依赖（跑应用 / 跑评测用）。核心依赖在 requirements-core.txt，这里先包含它，再加向量模型。
+# 分层的原因：单元测试与 CI 不需要 2GB 的 torch，只装 core 就能跑；
+# Docker 构建也按"先 core、后重包"的顺序做层缓存，改业务代码不用重新装 torch。
+#
+# 验证环境：Windows 11 + Python 3.11.17 与 3.12.15，两个全新 venv 各自从零安装，
+# 并跑通单测（31 passed）与 50 条评测（82.5/95.0/100，与已提交 JSON 一致）。
+# 三份材料都要求"注明 Python 3.11"，所以 numpy 压在 2.2.x（支持 3.10–3.13），
 # 而不是最新的 2.5——后者要求 >=3.12，会让 .devcontainer 的 3.11 镜像装不上。
 #
 # 为什么锁版本：sentence-transformers / torch / transformers 之间是强耦合的，
 # 放开版本会出现"今天能跑、明天装不上"——演示前 pip 一升级就白干。
 #
-# 只锁直接依赖：torch、transformers、scipy 这些传递依赖由 PyPI 依赖解析决定；
-# 盲锁大包的精确版本，换台机器可能因为 CPU/CUDA wheel 不存在而直接装不上。
-streamlit==1.68.0
-requests==2.34.2
-python-dotenv==1.2.4
+# 不锁 torch / transformers / scipy 等传递依赖的精确版本：这些包按平台发 CPU/CUDA wheel，
+# 盲锁一个大包的版本，换台机器可能因为对应 wheel 不存在而直接装不上。
+-r requirements-core.txt
+
 sentence-transformers==6.3.0
-numpy==2.2.6
-jieba==0.42.1
-rank-bm25==0.2.2

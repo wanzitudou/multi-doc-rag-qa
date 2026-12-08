@@ -45,7 +45,8 @@
 ├── tests/                            # 单元测试：切块 / 检索拒答 / Prompt 组装 / rerank 解析
 ├── eval_results/                      # 评测结果 JSON（*cache*.json 不入库）
 ├── product_manual.txt                # 历史遗留：V1 单文档版的知识库（保留作对比）
-├── requirements.txt
+├── requirements.txt                  # 完整依赖（含 sentence-transformers / torch）
+├── requirements-core.txt             # 核心依赖：单测与 CI 只装这一份，1 分钟内跑完
 ├── .env.example                      # 配置模板，复制成 .env 后填 Key
 ├── .github/workflows/ci.yml          # CI：Python 3.11/3.12 上跑单测与知识库冒烟
 ├── .devcontainer/                    # GitHub Codespaces 配置（自动装依赖并启动 Streamlit）
