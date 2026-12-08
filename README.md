@@ -174,7 +174,9 @@
 ## 🔧 快速开始
 
 ```bash
-# 环境：Python 3.11 及以上（3.11 / 3.12 已实装验证；3.13 有对应 wheel，未实测）
+# 环境：Python 3.11+（本机 3.11 / 3.12 实装验证；线上 Streamlit Cloud 跑 3.14，已实测可用）
+#       numpy 用区间约束 (>=2.2,<3)：3.11 解析到 2.2.6，3.14 自动选带 wheel 的版本，
+#       精确钉死会导致新 Python 上没有 wheel、退化为源码编译（实测会卡十几分钟）
 pip install -r requirements.txt
 
 # 配置 Key：复制模板再填真实值（.env 已被 .gitignore 排除，不会被提交）
