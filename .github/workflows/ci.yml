@@ -30,6 +30,10 @@ jobs:
           pip install -r requirements-core.txt pytest
 
       - name: 依赖文件自检（requirements 能否被解析）
+        # 只在 3.11 上跑一次：这一步要解析 sentence-transformers → torch 的整棵依赖树，
+        # 两个版本都跑属于重复劳动。能挡住"pin 了一个当前 Python 装不上的版本"这类回归
+        # （比如 numpy 2.5 要求 >=3.12，就把 3.11 卡住）。
+        if: matrix.python-version == '3.11'
         run: python -m pip install --dry-run -r requirements.txt
 
       - name: 语法检查
