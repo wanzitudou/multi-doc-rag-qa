@@ -16,6 +16,7 @@ venv/
 chroma_db*/
 *.sqlite3
 eval_results/*cache*.json
+data/                     # 后端运行产生的向量库、sqlite、上传文件
 
 # ---- 编辑器/系统 ----
 .vscode/

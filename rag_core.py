@@ -30,7 +30,10 @@ DEFAULT_TOP_K = 5
 DEFAULT_MIN_SCORE = 0.40                      # 低于此分数视为"资料中没有"（见 README 的阈值校准）
 
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
-DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash")
+# 实测（2026-12-07）：同一句回答，deepseek-chat 是 57 token / ≈0.67s，
+# deepseek-v4-flash 默认带思考过程（reasoning）→ 143 token / ≈1.05s。
+# RAG 场景只需要"照资料摘要"，不需要思考链，所以默认用非思考版。
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
 REQUEST_TIMEOUT = 30
 
 # bge-zh v1.5 已经不需要给 query 加检索指令；实测加了反而让相关/无关的分数间隔变小。

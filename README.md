@@ -42,11 +42,22 @@
 │   ├── 公司介绍.txt                   #   品牌背景 / 发展历程 / 核心优势
 │   ├── 常见问题.txt                   #   20 条高频 FAQ
 │   └── 智净X3产品推销话术.txt           #   导购 / 直播 / 朋友圈话术
-├── tests/                            # 单元测试：切块 / 检索拒答 / Prompt 组装 / rerank 解析
+├── api/                              # ⭐ 第二阶段：FastAPI 后端（不影响 Streamlit 版）
+│   ├── main.py                        #   应用工厂 create_app（测试可注入假模型）
+│   ├── routers/                       #   docs / chat / health 三组路由
+│   ├── storage.py                     #   Chroma 适配层（距离→相似度换算就在这）
+│   ├── ingest.py                      #   解析（txt/md/pdf）→ 切块 → 编码 → 增量入库
+│   ├── registry.py                    #   SQLite：文档登记表 + 问答历史
+│   └── runtime.py                     #   编码器 + 向量库 + 内存索引 的组合体
+├── tests/                            # 46 个测试：31 个核心 + 15 个 API（不装 torch 也能跑）
+│   └── api/                           #   TestClient + 真 Chroma + 假编码器
 ├── eval_results/                      # 评测结果 JSON（*cache*.json 不入库）
 ├── product_manual.txt                # 历史遗留：V1 单文档版的知识库（保留作对比）
 ├── requirements.txt                  # 完整依赖（含 sentence-transformers / torch）
 ├── requirements-core.txt             # 核心依赖：单测与 CI 只装这一份，1 分钟内跑完
+├── requirements-api.txt              # 后端依赖：fastapi / chromadb / pypdf（Streamlit 不装）
+├── Dockerfile                        # 后端镜像（CPU 版 torch + 预下载模型）
+├── docker-compose.yml                # 一把起：API + 向量库卷 + 模型缓存卷
 ├── .env.example                      # 配置模板，复制成 .env 后填 Key
 ├── .github/workflows/ci.yml          # CI：Python 3.11/3.12 上跑单测与知识库冒烟
 ├── .devcontainer/                    # GitHub Codespaces 配置（自动装依赖并启动 Streamlit）
@@ -63,6 +74,7 @@
 | 相似度检索 | `numpy` 手写余弦相似度 | 向量先 L2 归一化，点积即余弦，`argsort` 取 top-k |
 | 大模型 | DeepSeek API（`deepseek-chat`） | OpenAI 兼容的 ChatCompletions 接口；实测 `deepseek-chat` 是非思考版（≈0.7s/57 token），`deepseek-v4-flash` 默认带思考过程（≈1.1s/143 token），RAG 摘要不需要，故选前者 |
 | Web 框架 | Streamlit | `cache_resource` 缓存模型、`st.form` 合并交互、`ProgressColumn` 展示相似度 |
+| 后端（第二阶段） | FastAPI + Chroma + SQLite | 三组路由 + SSE 流式；Chroma 负责向量落盘，SQLite 存文档登记与问答历史 |
 | 评测 | `eval_retrieval.py` | 关键词匹配做弱标签，不依赖模型打分，结果稳定可复现 |
 
 ---
@@ -196,8 +208,84 @@ pytest -q                                    # 单元测试（假模型，不需
 > 首次运行会拉取约 **95MB** 的向量模型（`BAAI/bge-small-zh-v1.5`），之后本地缓存；
 > **没有 API Key 也能用**——能检索、能看到来源和相似度，只是生成回答那一步会提示配置 Key。
 
-**没有公网 Demo，但可以一键跑起来**：仓库自带 `.devcontainer/`，在 GitHub 页面点
-`Code → Codespaces` 新建一个，会自动装依赖并启动 Streamlit（端口 8501）；本地运行同理。
+**一键跑起来（两种）**：仓库自带 `.devcontainer/`，在 GitHub 页面点 `Code → Codespaces`
+会自动装依赖并启动 Streamlit（端口 8501）；也可以直接 `streamlit run app.py`。
+在线演示见页首链接。
+
+---
+
+## 🧩 HTTP 接口（第二阶段：FastAPI + 向量落盘 + 增量更新）
+
+Streamlit 是"给人看的"，这一层是"给程序调的"：三个业务接口 + 健康检查，
+检索内核仍然复用 `rag_core`（切块、余弦、拒答语义一字不差），新增的是**持久化、增量、解析**。
+
+```mermaid
+flowchart LR
+    C[客户端 / curl / 前端] -->|HTTP + SSE| A[FastAPI<br/>api/main.py]
+    A --> R[Runtime<br/>编码器 + 内存索引]
+    R --> S[VectorStore<br/>Chroma 落盘]
+    A --> G[registry.py<br/>SQLite：文档表 + 历史表]
+    A --> L[DeepSeek<br/>流式生成]
+    K[knowledge_base/] -->|启动时增量同步| S
+    U[上传 txt/md/pdf] -->|/upload| S
+```
+
+**本地启动**
+
+```bash
+pip install -r requirements.txt -r requirements-api.txt   # 后端多的依赖单独一份
+uvicorn api.main:app --port 8000
+# 首次启动会把 knowledge_base/ 里的文档增量同步进 data/chroma，然后才对外提供服务
+# 打开 http://127.0.0.1:8000/docs 有自动生成的交互文档
+```
+
+**Docker 一把起**
+
+```bash
+docker compose up --build      # 约 3 分钟（含预下载模型）；之后 data/ 与模型缓存都持久化
+curl http://127.0.0.1:8000/health
+```
+
+**接口一览**
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/upload` | multipart 上传 `.txt/.md/.pdf`；返回 `action=created/updated/unchanged` 与片段数 |
+| POST | `/ask` | 提问，`text/event-stream` 流式返回；先发引用 `hits`，再发 `token`，最后 `done` |
+| GET | `/history?session_id=xxx` | 该会话的问答历史（问题、答案、引用、耗时） |
+| GET | `/documents` | 已入库文档列表（doc_id / 片段数 / 指纹 / 更新时间） |
+| DELETE | `/documents/{source}` | 按文件名删除，返回删掉的片段数 |
+| GET | `/health` | `{status, chunks, model, collection, version}`，给 Docker healthcheck 用 |
+
+```bash
+# 上传：同一份文件再传一次会返回 unchanged，不会重复编码
+curl -F "file=@knowledge_base/常见问题.txt" http://127.0.0.1:8000/upload
+# {"doc_id":"1f3c...","source":"常见问题.txt","chunks":12,"action":"created","fingerprint":"9eb6ab34e56a"}
+
+# 提问（SSE）：-N 关掉缓冲，才能看到逐字输出
+curl -N -X POST http://127.0.0.1:8000/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question":"电池能用多久","session_id":"demo","top_k":5}'
+# event: hits     ← 引用来源（编号与答案里的 [1][2] 对应）
+# event: token    ← 增量文本，可能很多条
+# event: done     ← {refused, elapsed_ms}
+```
+
+**四个设计取舍（这段是最容易被追问的）**
+
+1. **为什么选 Chroma 而不是 FAISS**：Chroma 在 Windows 上有 `cp39-abi3` 预编译 wheel，
+   装 17 秒、不用 C++ 构建工具，且自带持久化 + 元数据过滤；代价是它把 `onnxruntime`
+   一起装进来（约 200MB，而我们只用它存向量）。数据量到万级再考虑换 FAISS。
+2. **距离不是相似度**：collection 用 `hnsw:space=cosine` 时，`query` 返回的是
+   `距离 = 1 − 余弦相似度`。适配层统一换回相似度，否则 0.40 这个阈值的方向就反了
+   （测试 `test_cosine_distance_is_converted_back` 盯着这件事）。
+3. **增量更新的三层键**：文件指纹（内容 `sha1`）决定"要不要干活"；文档登记表决定
+   "删哪些旧片段"；片段 id `{source}#{index}` 保证还能溯源到第几段。
+   这里特意用**内容哈希**而不是 mtime——上传会把字节重写一遍，mtime 每次都变，用它做指纹就永远判不出 unchanged。
+4. **镜像里预下载模型 + CPU 版 torch**：不预热的话第一个请求要现场下 95MB，
+   "3 分钟能问答"就成空话；而默认从 PyPI 装 torch 会拖进一整套 CUDA 包（+2GB），
+   所以 Dockerfile 先装 `--index-url .../whl/cpu` 的 torch。
+
 
 ---
 
@@ -211,6 +299,7 @@ pytest -q                                    # 单元测试（假模型，不需
 | **V4** | 换中文模型 + 结构优先切块 + 评测脚本 + 引用溯源 + 拒答阈值 | 从"能跑"到"可量化、可信任"（本文档的参数表就是这一步的产出） |
 | **V5（进行中）** | 50 条评测 + BM25/RRF 实验 + LLM rerank/可答性判断 | 扩负样本后发现阈值拒答不够；详见 [`V5_PROGRESS.md`](V5_PROGRESS.md)，默认链路仍是 V4 |
 | **V5.1（2026-12-07）** | 修 8 处边界 bug（空库崩溃、静默回退、缓存指纹、hybrid 误拒、`bool("false")` 等）+ 31 个单测 + CI + 依赖锁定 | 从"能演示"到"敢被追问"：默认链路不变，但每个 bug 都有回归测试；详见 [`docs/改造说明-2026-12-07.md`](docs/改造说明-2026-12-07.md) |
+| **V6（2026-12-08）** | 新增 `api/`：FastAPI 三个接口 + SSE + Chroma 落盘 + 内容哈希增量 + PDF 解析 + Docker 一键起；测试 31 → 46 | 从"能演示"到"能被集成"：检索内核没动，外面套了一层可被程序调用的接口，并解决了"重启就丢索引" |
 
 ---
 
@@ -246,12 +335,21 @@ pytest -q                                    # 单元测试（假模型，不需
    等语料变大、专有名词变多再验证。
 3. **评测集偏小**：V4 基线是 15 条问题 + 4 条负样本；V5 实验扩到 40 正 + 10 负，
    仍然不足以支撑"准确率"级别的结论。
-4. **单轮问答**：没有多轮对话历史，追问"那它呢"会失效。
-5. **只支持 .txt**：PDF / Word / 网页需要额外的解析层。
-6. **索引不落盘**：每次启动都要重新编码（78 个片段约 1 秒，暂时无感；文档变多后需要 Chroma 或缓存到磁盘）。
+4. **单轮问答**：没有多轮对话历史，追问"那它呢"会失效（第三阶段）。HTTP 接口里的
+   `/history` 只是把问答存下来可查，并不参与改写问题。
+5. **只支持 .txt / .md / .pdf**：Word、网页、表格还没接。扫描版 PDF（没有文本层）
+   会明确报错"需要 OCR"，不会把空文档静默入库。
+6. **索引不落盘（Streamlit 版）**：网页版每次启动重新编码（78 个片段约 1 秒）。
+   后端已经落盘（Chroma），两个入口的取舍不同：演示要"零配置"，后端要"重启不丢"。
 7. **切块没有真正的"硬上限"**：200 字是目标值，一整句超过 200 字时会整句保留
    （当前 78 段里有 7 段超过 200 字，最长 249 字），因为按字数硬切会把题干和答案切开。
    要改成严格上限，需要先确认检索指标不下降。
+8. **后端没有鉴权与限流**：`/upload`、`/ask` 谁都能调，只做了扩展名白名单与 10MB 上限。
+   API Key 鉴权、限流、多用户隔离是第四阶段的事（放在招聘会之后做，避免改崩主链路）。
+9. **单进程 + 内存索引**：`/upload` 之后会把整份向量从 Chroma 读回内存（78 片段是毫秒级），
+   多实例部署时各自的索引不会自动同步——真要多副本，得让检索直接查 Chroma 而不是内存矩阵。
+10. **Chroma 依赖偏重**：它连带装 `onnxruntime` + `opentelemetry`（约 200MB），
+    而我们只用它存向量。数据量到万级、或镜像大小成为问题时，再评估换 FAISS。
 
 ---
 

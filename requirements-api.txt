@@ -1,0 +1,12 @@
+# 后端专用依赖：只有在跑 FastAPI（`uvicorn api.main:app`）时才需要。
+# 为什么不塞进 requirements.txt：Streamlit 线上 Demo 不需要后端，
+# 而 chromadb 会带进 onnxruntime + opentelemetry（约 200MB），
+# 塞进去只会拖慢云端构建、还可能把免费额度吃满。
+#
+# 版本在 Windows 11 + Python 3.11/3.12 上装过、跑过（46 个测试全绿）。
+fastapi==0.165.2
+uvicorn==0.56.0
+httpx==0.29.0
+python-multipart==0.0.34      # /upload 的 multipart 解析
+pypdf==7.3.1                  # 纯 Python，无编译依赖
+chromadb==1.5.9               # 1.x 在 Windows 有 cp39-abi3 wheel，不需要 C++ 构建工具

@@ -1,0 +1,71 @@
+"""问答路由：`POST /ask`（SSE 流式）+ `GET /history`（会话历史）。
+
+SSE 的四个事件，顺序固定：
+1. `hits`    —— 引用来源（在第一个 token 之前发出，前端可以先渲染"出处"）
+2. `token`   —— 一个或多个增量文本（参考 0~N 次）
+3. `done`    —— 结束，带 `refused` 与 `elapsed_ms`
+异常情况不会中断流，而是把错误文本作为 token 发出去，客户端总能收到 `done`。
+**客户端中途断开时不写历史**：宁可没有记录，也不让半截答案进历史（`/history` 里只应有完整回答）。
+"""
+
+from __future__ import annotations
+
+import time
+from typing import AsyncIterator
+
+import rag_core as rag
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+
+from ..schemas import AskRequest, HistoryResponse
+from ._common import runtime_of, sse_frame
+
+router = APIRouter()
+
+
+@router.post("/ask")
+async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
+    rt = runtime_of(request)
+    started = time.perf_counter()
+    hits, refused = rt.search(payload.question, top_k=payload.top_k)
+    sources = rt.sources(hits)
+    session_id = payload.session_id or "default"
+
+    async def event_stream() -> AsyncIterator[str]:
+        yield sse_frame("hits", {"question": payload.question, "refused": refused,
+                                 "sources": sources})
+
+        if refused:
+            # 拒答时**不调用**大模型：这是省钱与压幻觉的关键一步
+            text = rag.REFUSAL
+            yield sse_frame("token", {"text": text})
+            elapsed = int((time.perf_counter() - started) * 1000)
+            rt.registry.add_history(session_id, payload.question, text, sources, elapsed_ms=elapsed)
+            yield sse_frame("done", {"refused": True, "elapsed_ms": elapsed})
+            return
+
+        pieces: list[str] = []
+        async for piece in rt.llm_stream(
+            payload.question, hits, rt.settings.api_key,
+            rt.settings.llm_model, rt.settings.llm_base_url,
+        ):
+            pieces.append(piece)
+            yield sse_frame("token", {"text": piece})
+
+        elapsed = int((time.perf_counter() - started) * 1000)
+        answer = "".join(pieces)
+        rt.registry.add_history(session_id, payload.question, answer, sources, elapsed_ms=elapsed)
+        yield sse_frame("done", {"refused": False, "elapsed_ms": elapsed})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.get("/history", response_model=HistoryResponse)
+async def history(request: Request, session_id: str, limit: int = 20) -> HistoryResponse:
+    rt = runtime_of(request)
+    items = rt.registry.history(session_id, limit=max(1, min(limit, 100)))
+    return HistoryResponse(session_id=session_id, items=items)

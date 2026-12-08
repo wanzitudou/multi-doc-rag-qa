@@ -23,11 +23,12 @@ jobs:
           cache: pip
 
       - name: 安装测试依赖
-        # 只装 core（requirements-core.txt）：单元测试用假模型替代向量模型，
-        # 不需要 2GB 的 torch。这样 CI 1 分钟内能跑完，且版本与本地完全一致。
+        # 只装 core + api（requirements-core.txt / requirements-api.txt）：
+        # 单元测试用假编码器替代向量模型，不需要 2GB 的 torch。
+        # 这样 CI 1~2 分钟能跑完，且版本与本地完全一致。
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-core.txt pytest
+          pip install -r requirements-core.txt -r requirements-api.txt pytest
 
       - name: 依赖文件自检（requirements 能否被解析）
         # 只在 3.11 上跑一次：这一步要解析 sentence-transformers → torch 的整棵依赖树，
@@ -37,7 +38,7 @@ jobs:
         run: python -m pip install --dry-run -r requirements.txt
 
       - name: 语法检查
-        run: python -m compileall -q app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_retrieval.py eval_retrieval_v5.py eval_llm_rerank.py
+        run: python -m compileall -q api app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_retrieval.py eval_retrieval_v5.py eval_llm_rerank.py
 
       - name: 单元测试
         run: pytest -q

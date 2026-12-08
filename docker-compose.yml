@@ -1,0 +1,40 @@
+# 一把起：`docker compose up --build`
+# - 向量库 / 历史 / 上传文件都落在 ./data（重启容器不丢）
+# - 模型缓存挂在命名卷上（第二次构建/启动不用重下 95MB）
+services:
+  api:
+    build: .
+    image: multi-doc-rag-api:0.2.0
+    ports:
+      - "8000:8000"
+    # Key 从宿主环境或项目目录下的 .env 读（compose 会自动加载 .env 做变量替换），
+    # 不用 env_file，这样没有 .env 也能起来（只是 /ask 会提示"未配置 API Key"）
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      DATA_DIR: /app/data
+      KNOWLEDGE_DIR: /app/knowledge_base
+      CHROMA_DIR: /app/data/chroma
+      MIN_SCORE: ${MIN_SCORE:-0.40}
+    volumes:
+      - ./data:/app/data
+      - hf-cache:/root/.cache/huggingface
+    # Windows 上如果遇到 "database is locked"，把上面的 ./data 换成命名卷：
+    #   - chroma-data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import urllib.request
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  hf-cache:
+  # chroma-data:     # 需要时取消注释，并与上面的 ./data 替换
