@@ -4,6 +4,10 @@
 streamlit==1.68.0
 requests==2.34.2
 python-dotenv==1.2.4
-numpy==2.2.6
+# numpy 用区间而不是精确版本：Streamlit Cloud 的运行时 Python 比较新（3.13/3.14），
+# 精确钉 2.2.6 时它没有对应的 wheel，云端会退化成"从源码编译 numpy"，
+# 实测卡在 Building numpy 十几分钟不动，直接把在线 Demo 拖下线。
+# 区间写法：3.11 上解析到 2.2.6（支持范围上限是 3.13），3.14 上自动选带 wheel 的版本。
+numpy>=2.2,<3
 jieba==0.42.1
 rank-bm25==0.2.2
