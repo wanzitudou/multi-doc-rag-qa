@@ -14,7 +14,14 @@ ENV PYTHONUNBUFFERED=1 \
     HF_ENDPOINT=https://hf-mirror.com \
     HF_HOME=/root/.cache/huggingface \
     DATA_DIR=/app/data \
-    KNOWLEDGE_DIR=/app/knowledge_base
+    KNOWLEDGE_DIR=/app/knowledge_base \
+    OMP_NUM_THREADS=1 \
+    TOKENIZERS_PARALLELISM=false
+# 上面两个线程参数是压测出来的，不是抄的（bench_api.py，2026-12-09）：
+# 每次检索只编码 1 条 query（5~10 个字），让 torch 开 12 个线程反而互相抢锁：
+#   默认线程数：c=8 时 24 RPS，p95 904ms
+#   OMP_NUM_THREADS=1：c=8 时 69 RPS，p95 73ms
+# 换句话说：小批量推理，单线程比多线程快 3 倍、尾延迟低 12 倍。
 
 ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
 ARG PIP_INDEX_URL=

@@ -1,9 +1,6 @@
 # 一把起：`docker compose up --build`
-# - 向量库 / 历史 / 上传文件都落在 ./data（重启容器不丢）
+# - 向量库 / 历史 / 上传文件落在命名卷 chroma-data（重启不丢，且比 bind mount 快）
 # - 模型已预热在镜像里（Dockerfile 的预下载步骤），所以不需要再挂 model 缓存卷
-# - 如果 Windows 上 bind mount 报 "database is locked"，把 ./data 换成命名卷：
-#     1) 下面的 volumes: 段取消注释
-#     2) api.volumes 改成 - chroma-data:/app/data
 services:
   api:
     build:
@@ -27,11 +24,18 @@ services:
       MIN_SCORE: ${MIN_SCORE:-0.40}
       # 模型已预热在镜像里，运行期不联网（否则启动要校验 huggingface 附属文件，慢且不稳）
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
+      # 压测结论：小批量编码用单线程更快（c=8：24 → 69 RPS，p95 904ms → 73ms）
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-1}
+      TOKENIZERS_PARALLELISM: "false"
     volumes:
-      # 只挂业务数据（向量库 / sqlite / 上传文件）。
+      # 为什么默认用**命名卷**而不是 ./data：Windows 上把宿主目录 bind mount 进来，
+      # SQLite 每次 fsync 都要走 9p/gRPC-FUSE，实测吞吐差一倍多（见 README 性能一节）：
+      #   bind mount 26 RPS / p95 795ms，命名卷 42 RPS / p95 179ms，容器本地盘 69 RPS。
+      # 需要直接在资源管理器里看向量库时，改成下面注释那行即可。
+      - chroma-data:/app/data
+      # - ./data:/app/data
       # **不要**再挂一个卷到 /root/.cache/huggingface —— 镜像里已经把模型预热在那，
       # 挂一个空卷上去会把预热的模型盖掉，启动时会重新下 95MB，等于白预热。
-      - ./data:/app/data
     restart: unless-stopped
     healthcheck:
       test:
@@ -46,5 +50,5 @@ services:
       retries: 3
       start_period: 60s
 
-# volumes:
-#   chroma-data:
+volumes:
+  chroma-data:

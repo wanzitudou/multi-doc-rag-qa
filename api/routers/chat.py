@@ -11,6 +11,7 @@ SSE 的四个事件，顺序固定：
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import AsyncIterator
 
@@ -28,7 +29,12 @@ router = APIRouter()
 async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
     rt = runtime_of(request)
     started = time.perf_counter()
-    result = rt.search(payload.question, top_k=payload.top_k, strategy=payload.strategy)
+    # 检索是 CPU 密集的（句向量编码 + 余弦），必须在**线程池**里跑。
+    # 直接在 async 函数里调用会堵住事件循环：实测 4 并发检索时 /health 的 p95
+    # 从 4.5ms 涨到 155.8ms（34 倍），也就是"一个用户提问，其他人全在等"。
+    result = await asyncio.to_thread(
+        rt.search, payload.question, payload.top_k, payload.strategy
+    )
     hits, refused = result.hits, result.refused
     sources = rt.sources(hits)
     session_id = payload.session_id or "default"
@@ -47,7 +53,9 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
             text = rag.REFUSAL
             yield sse_frame("token", {"text": text})
             elapsed = int((time.perf_counter() - started) * 1000)
-            rt.registry.add_history(session_id, payload.question, text, sources, elapsed_ms=elapsed)
+            await asyncio.to_thread(
+                rt.registry.add_history, session_id, payload.question, text, sources, elapsed
+            )
             yield sse_frame("done", {"refused": True, "elapsed_ms": elapsed})
             return
 
@@ -61,7 +69,9 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
 
         elapsed = int((time.perf_counter() - started) * 1000)
         answer = "".join(pieces)
-        rt.registry.add_history(session_id, payload.question, answer, sources, elapsed_ms=elapsed)
+        await asyncio.to_thread(
+            rt.registry.add_history, session_id, payload.question, answer, sources, elapsed
+        )
         yield sse_frame("done", {"refused": False, "elapsed_ms": elapsed})
 
     return StreamingResponse(

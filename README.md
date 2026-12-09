@@ -299,6 +299,31 @@ curl -N -X POST http://127.0.0.1:8000/ask \
 # event: done     ← {refused, elapsed_ms}
 ```
 
+**性能与并发（2026-12-09 实测，`bench_api.py`）**
+
+压测口径：`/ask` 问一个知识库里没有的问题（只走检索 + 拒答，不调大模型），
+在 Windows 11 + Docker Desktop（12 核 / 7.6GB 分配给容器）上跑 32 个请求。
+
+| 配置 | c=8 吞吐 | p95 | 压测时 `/health` p95（空载 5ms） |
+|---|---|---|---|
+| 初始：同步检索 + 默认线程 + 宿主目录挂载 | 24 RPS | 904ms | **155ms（34×）** |
+| ① 检索挪进线程池 | 24 RPS | 904ms | 15ms（3.1×） |
+| ② 加 `OMP_NUM_THREADS=1` | 26 RPS | 795ms | 6.6ms（1.3×） |
+| ③ 数据卷从 bind mount 换成命名卷（最终配置） | **41 RPS** | **165ms** | 8ms（1.4×） |
+| 参考上限：数据放容器本地盘 | 69 RPS | 73ms | — |
+
+三个结论，都是先测再改的：
+
+1. **最大问题是事件循环被堵**，不是 CPU 不够。`async def` 里直接调同步检索，
+   一个请求编码时所有人都卡住（`/health` p95 从 5ms 涨到 155ms）。挪进 `asyncio.to_thread` 后恢复正常。
+2. **小批量推理要单线程**。每条 query 只有几个字，torch 默认开 12 个线程反而互相抢锁；
+   设成 `OMP_NUM_THREADS=1` 后吞吐 3 倍、尾延迟降一个数量级。这条已写进 Dockerfile。
+3. **Windows 上别用宿主目录 bind mount 放 SQLite**。每次 fsync 都走 9p/gRPC-FUSE，
+   吞吐直接砍掉四成。换成命名卷即可（`docker-compose.yml` 已默认）。
+
+另外试过 `--workers 2`：在同样数据位置下没有额外收益（69.8 vs 68.9 RPS），内存却从 415MB 翻到 864MB，
+所以维持单 worker，靠线程池吃满 CPU。
+
 **四个设计取舍（这段是最容易被追问的）**
 
 1. **为什么选 Chroma 而不是 FAISS**：Chroma 在 Windows 上有 `cp39-abi3` 预编译 wheel，

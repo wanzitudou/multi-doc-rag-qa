@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 
 from ..ingest import delete_document, ingest_file, safe_filename
@@ -39,7 +41,11 @@ async def upload(request: Request, file: UploadFile) -> UploadResponse:
     target.write_bytes(raw)
 
     try:
-        result = ingest_file(target, rt.store, rt.registry, rt.encoder)
+        # 解析 + 切块 + 编码都在线程池里跑：一份 PDF 编码上百个片段要几秒，
+        # 放在事件循环里会让其它请求（包括 /health）一起卡住。
+        result = await asyncio.to_thread(
+            ingest_file, target, rt.store, rt.registry, rt.encoder
+        )
     except ValueError as exc:                 # 解析失败 / 扫描件 / 无有效文本
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
