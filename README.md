@@ -358,6 +358,9 @@ curl localhost:8000/metrics | jq '.ask, .latency_ms'
  "rewritten":false,"refused":true,"hits":0,"elapsed_ms":1,"question":"今天天气怎么样"}
 ```
 
+**看 `/metrics` 时注意口径**：`/ask` 是 SSE 流式接口，中间件记的耗时是"响应头返回"的时间（首字节），
+不是整段答案生成完的时间。整段耗时看日志里的 `elapsed_ms`（服务端从检索到最后一个 token）。
+
 两个刻意的取舍：
 
 - **`/health` 与 `/metrics` 不鉴权**。探针和监控被 401 拦掉，比多暴露几个数字更糟；
