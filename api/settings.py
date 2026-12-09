@@ -68,6 +68,18 @@ class Settings:
     ).rstrip("/")
     api_key_env: str = "DEEPSEEK_API_KEY"
 
+    # ---- 鉴权与限流（第四阶段）----
+    # 逗号分隔的 Key 列表；留空 = 不鉴权（本地开发/演示），启动时会打一条 warning
+    api_keys: tuple[str, ...] = field(
+        default_factory=lambda: tuple(
+            k.strip() for k in os.getenv("API_KEYS", "").split(",") if k.strip()
+        )
+    )
+    rate_limit_rps: float = field(default_factory=lambda: _env_float("RATE_LIMIT_RPS", 5.0))
+    rate_limit_burst: int = field(default_factory=lambda: _env_int("RATE_LIMIT_BURST", 10))
+    # 限流只作用于"会花钱/会写盘"的接口；/health、/metrics 永远开放（给探针与监控用）
+    rate_limited_paths: tuple[str, ...] = ("/ask", "/upload")
+
     # ---- 上传限制（不是鉴权，是输入校验）----
     allowed_suffixes: tuple[str, ...] = (".txt", ".md", ".pdf")
     max_upload_mb: int = field(default_factory=lambda: _env_int("MAX_UPLOAD_MB", 10))
@@ -84,6 +96,10 @@ class Settings:
             object.__setattr__(self, "rerank_cache", base / "rerank_cache.json")
         for path in (self.data_dir, self.chroma_dir, self.upload_dir, self.db_path.parent):
             Path(path).mkdir(parents=True, exist_ok=True)
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.api_keys)
 
     @property
     def api_key(self) -> str | None:

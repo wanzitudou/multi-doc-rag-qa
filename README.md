@@ -284,6 +284,7 @@ docker compose build \
 | GET | `/documents` | 已入库文档列表（doc_id / 片段数 / 指纹 / 更新时间） |
 | DELETE | `/documents/{source}` | 按文件名删除，返回删掉的片段数 |
 | GET | `/health` | `{status, chunks, model, collection, version}`，给 Docker healthcheck 用 |
+| GET | `/metrics` | QPS、p50/p95/p99、拒答率、按策略分布；`?format=prometheus` 出文本格式 |
 
 ```bash
 # 上传：同一份文件再传一次会返回 unchanged，不会重复编码
@@ -302,79 +303,67 @@ curl -N -X POST http://127.0.0.1:8000/ask \
 **性能与并发（2026-12-09 实测，`bench_api.py`）**
 
 压测口径：`/ask` 问一个知识库里没有的问题（只走检索 + 拒答，不调大模型），
-在 Windows 11 + Docker Desktop（12 核 / 7.6GB 分配给容器）上跑 32 个请求。
+**测之前先确认 `/health` 的 `chunks` 是 78**（这条别省，原因见下面"一次测量事故"）。
+Windows 11 + Docker Desktop（12 核 / 7.6GB 给容器），c=8、32 个请求。
 
 | 配置 | c=8 吞吐 | p95 | 压测时 `/health` p95（空载 5ms） |
 |---|---|---|---|
-| 初始：同步检索 + 默认线程 + 宿主目录挂载 | 24 RPS | 904ms | **155ms（34×）** |
-| ① 检索挪进线程池 | 24 RPS | 904ms | 15ms（3.1×） |
-| ② 加 `OMP_NUM_THREADS=1` | 26 RPS | 795ms | 6.6ms（1.3×） |
-| ③ 数据卷从 bind mount 换成命名卷（最终配置） | **41 RPS** | **165ms** | 8ms（1.4×） |
-| 参考上限：数据放容器本地盘 | 69 RPS | 73ms | — |
+| 初始：宿主目录挂载 + 同步检索 | 24 RPS | ~900ms | **155ms（34×）** |
+| ① 检索与入库挪进线程池 | 24 RPS | ~900ms | 15ms（3.1×） |
+| ② 数据卷改命名卷（当前默认） | **41 RPS** | **188ms** | 8ms（1.6×） |
+| 对照：继续用宿主目录挂载 | 27 RPS | 443ms | — |
+| 对照：`OMP_NUM_THREADS=1` vs `12` | 38–43 RPS | 无显著差异 | — |
 
-三个结论，都是先测再改的：
-
-1. **最大问题是事件循环被堵**，不是 CPU 不够。`async def` 里直接调同步检索，
-   一个请求编码时所有人都卡住（`/health` p95 从 5ms 涨到 155ms）。挪进 `asyncio.to_thread` 后恢复正常。
-2. **小批量推理要单线程**。每条 query 只有几个字，torch 默认开 12 个线程反而互相抢锁；
-   设成 `OMP_NUM_THREADS=1` 后吞吐 3 倍、尾延迟降一个数量级。这条已写进 Dockerfile。
-3. **Windows 上别用宿主目录 bind mount 放 SQLite**。每次 fsync 都走 9p/gRPC-FUSE，
-   吞吐直接砍掉四成。换成命名卷即可（`docker-compose.yml` 已默认）。
-
-另外试过 `--workers 2`：在同样数据位置下没有额外收益（69.8 vs 68.9 RPS），内存却从 415MB 翻到 864MB，
-所以维持单 worker，靠线程池吃满 CPU。
-
-**性能与并发（2026-12-09 实测，`bench_api.py`）**
-
-压测口径：`/ask` 问一个知识库里没有的问题（只走检索 + 拒答，不调大模型），
-在 Windows 11 + Docker Desktop（12 核 / 7.6GB 分配给容器）上跑 32 个请求。
-
-| 配置 | c=8 吞吐 | p95 | 压测时 `/health` p95（空载 5ms） |
-|---|---|---|---|
-| 初始：同步检索 + 默认线程 + 宿主目录挂载 | 24 RPS | 904ms | **155ms（34×）** |
-| ① 检索挪进线程池 | 24 RPS | 904ms | 15ms（3.1×） |
-| ② 加 `OMP_NUM_THREADS=1` | 26 RPS | 795ms | 6.6ms（1.3×） |
-| ③ 数据卷从 bind mount 换成命名卷（最终配置） | **41 RPS** | **165ms** | 8ms（1.4×） |
-| 参考上限：数据放容器本地盘 | 69 RPS | 73ms | — |
-
-三个结论，都是先测再改的：
+三条结论，都是先测再改的：
 
 1. **最大问题是事件循环被堵**，不是 CPU 不够。`async def` 里直接调同步检索，
    一个请求编码时所有人都卡住（`/health` p95 从 5ms 涨到 155ms）。挪进 `asyncio.to_thread` 后恢复正常。
-2. **小批量推理要单线程**。每条 query 只有几个字，torch 默认开 12 个线程反而互相抢锁；
-   设成 `OMP_NUM_THREADS=1` 后吞吐 3 倍、尾延迟降一个数量级。这条已写进 Dockerfile。
-3. **Windows 上别用宿主目录 bind mount 放 SQLite**。每次 fsync 都走 9p/gRPC-FUSE，
-   吞吐直接砍掉四成。换成命名卷即可（`docker-compose.yml` 已默认）。
+2. **Windows 上别用宿主目录 bind mount 放 SQLite**。每次 fsync 走 9p/gRPC-FUSE：
+   吞吐 27 → 41 RPS、p95 443 → 188ms。换成命名卷即可（`docker-compose.yml` 已默认）。
+3. **线程数不是性能开关**。单请求只编码一条短 query，`OMP_NUM_THREADS=1` 和 `12` 实测没有差异；
+   保留单线程只是为了并发时不出现"12 线程 × N 请求"的抢核，写进配置时可以，但别当成提速来源。
 
-另外试过 `--workers 2`：在同样数据位置下没有额外收益（69.8 vs 68.9 RPS），内存却从 415MB 翻到 864MB，
-所以维持单 worker，靠线程池吃满 CPU。
+另外试过 `--workers 2`：没有额外收益，内存却从 415MB 翻到 864MB，所以维持单 worker + 线程池。
 
-**多轮记忆（第三阶段）**
+> **一次测量事故（留个教训）**
+> 我第一版压测给出的"容器本地盘 69 RPS、比默认线程快 3 倍"是假的。
+> 原因：`docker run -e DATA_DIR=/tmp/data` 在 Git Bash 里被 MSYS 把 `/tmp/data` 改写成了
+> `D:/dsh-tools/tmp/data`，容器里的知识库路径也是空路径 → 索引 0 个片段 →
+> `rag.search` 直接短路返回，**测到的是"空转"的 QPS**。
+> 纠正方式：压测脚本与流程里固定先断言 `/health.chunks == 78`，并在 README 里保留这条记录。
 
-只做一件事：把"那它呢"改写成可以独立检索的问题，再做检索与生成。
+**鉴权、限流与可观测（第四阶段）**
 
-```
-第 1 轮：电池能用多久          → 检索用的 query 就是原句
-第 2 轮：那它多久换一次        → 先改写为"电池多久换一次"，再用改写后的问题检索
-```
+三条都做最小可用，不做大而全：
 
-为什么不是"把历史拼进 Prompt"：检索靠的是**当前 query 的向量**，历史再长也不影响召回；
-追问句里的"它"没有语义，不先补全，召回必然是偏的。改写只花几十 token，比把整段历史喂给生成便宜。
-
-四条保守规则（都是为了"改写不添乱"）：
-
-1. 没有历史（新会话第一轮）→ 连改写函数都不进，直接原样检索；
-2. 没有 API Key / 调用失败 / 超时 → 原样返回，绝不因为改写把问题搞坏；
-3. 输出异常（空、超过 100 字、带解释性文字、多行）→ 原样返回；
-4. 改写只影响检索与生成的 query，`/history` 里存的仍是用户原话。
+| 能力 | 实现 | 边界 |
+|---|---|---|
+| 鉴权 | `X-API-Key` 头，`API_KEYS` 逗号分隔 | 留空 = 不鉴权（本地/演示默认），启动日志会 warning |
+| 限流 | 每 Key × 每路径一个令牌桶（`RATE_LIMIT_RPS` / `RATE_LIMIT_BURST`） | 超限 429 + `Retry-After`；只限 `/ask`、`/upload` |
+| 指标 | `/metrics`（JSON，或 `?format=prometheus`） | 5 分钟滑动窗口，最多留 5000 个样本算分位数 |
+| 日志 | 每次问答一行 JSON（`rag.ask`） | 带 `request_id`，与 SSE 的 `hits/done` 事件对得上 |
 
 ```bash
-MEMORY_ENABLED=0 uvicorn api.main:app --port 8000   # 关掉多轮记忆
-MEMORY_TURNS=3 uvicorn api.main:app --port 8000     # 改写时参考最近 3 轮
+API_KEYS=demo-key RATE_LIMIT_RPS=5 RATE_LIMIT_BURST=10 uvicorn api.main:app --port 8000
+
+curl -X POST localhost:8000/ask -H "X-API-Key: demo-key" -H "Content-Type: application/json" \
+  -d '{"question":"电池能用多久"}'
+curl localhost:8000/metrics | jq '.ask, .latency_ms'
 ```
 
-落地验证（容器内真实调用）：第 1 轮 `rewritten=false`；第 2 轮追问
-`search_question="电池多久换一次"`、`rewritten=true`，`/history` 里两条都保留原话。
+一行日志长这样，可以直接被 Loki/ES 收走：
+
+```json
+{"event":"ask","request_id":"dd3228bc","session":"default","strategy":"vector",
+ "rewritten":false,"refused":true,"hits":0,"elapsed_ms":1,"question":"今天天气怎么样"}
+```
+
+两个刻意的取舍：
+
+- **`/health` 与 `/metrics` 不鉴权**。探针和监控被 401 拦掉，比多暴露几个数字更糟；
+  真要收紧就放到内网或反代后面，这一点写在代码注释里，别当成疏漏。
+- **限流是进程内的**。单 worker 时准确；开多进程/多副本时每个进程各算一份，
+  总配额会放大。要精确得放到网关或 Redis，这是我知道但没做的部分。
 
 **四个设计取舍（这段是最容易被追问的）**
 
@@ -462,6 +451,7 @@ python eval_regression.py --selftest         # 不联网自检（CI 每次都跑
 | **V4** | 换中文模型 + 结构优先切块 + 评测脚本 + 引用溯源 + 拒答阈值 | 从"能跑"到"可量化、可信任"（本文档的参数表就是这一步的产出） |
 | **V5（进行中）** | 50 条评测 + BM25/RRF 实验 + LLM rerank/可答性判断 | 扩负样本后发现阈值拒答不够；详见 [`V5_PROGRESS.md`](V5_PROGRESS.md)，默认链路仍是 V4 |
 | **V5.1（2026-12-07）** | 修 8 处边界 bug（空库崩溃、静默回退、缓存指纹、hybrid 误拒、`bool("false")` 等）+ 31 个单测 + CI + 依赖锁定 | 从"能演示"到"敢被追问"：默认链路不变，但每个 bug 都有回归测试；详见 [`docs/改造说明-2026-12-07.md`](docs/改造说明-2026-12-07.md) |
+| **V6.3（2026-12-09）** | 鉴权（X-API-Key）+ 令牌桶限流 + `/metrics` + 结构化日志 | 从"能集成"到"能对外开放"：知道谁在调、调多快、花了多少；并纠正了一处压测口径错误 |
 | **V6.2（2026-12-09）** | 并发三处修复（检索出事件循环 / torch 单线程 / 命名卷）+ 多轮记忆 | 并发压测把 c=8 从 24 RPS、p95 904ms 提到 41 RPS、p95 165ms；追问"那它呢"不再失效 |
 | **V6.1（2026-12-09）** | 检索策略层 `retrieval.py`（vector/hybrid/rerank 统一入口）+ 50 条固定回归基线（`eval_regression.py`，超容差 exit 1）+ 修 BM25 的 `id()` 身份键 bug | 从"能集成"到"改得放心"：策略可选但不乱开，任何改动先过 50 条回归 |
 | **V6（2026-12-08）** | 新增 `api/`：FastAPI 三个接口 + SSE + Chroma 落盘 + 内容哈希增量 + PDF 解析 + Docker 一键起；测试 31 → 46 | 从"能演示"到"能被集成"：检索内核没动，外面套了一层可被程序调用的接口，并解决了"重启就丢索引" |

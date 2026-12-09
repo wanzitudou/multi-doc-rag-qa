@@ -12,17 +12,23 @@ SSE 的四个事件，顺序固定：
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import time
+import uuid
 from typing import AsyncIterator
 
 import rag_core as rag
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+
+from ..auth import require_api_key
 
 from ..schemas import AskRequest, HistoryResponse
 from ._common import runtime_of, sse_frame
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_api_key)])
+log = logging.getLogger("rag.ask")
 
 
 @router.post("/ask")
@@ -30,6 +36,8 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
     rt = runtime_of(request)
     started = time.perf_counter()
     session_id = payload.session_id or "default"
+    request_id = uuid.uuid4().hex[:8]
+    metrics = request.app.state.metrics
 
     # 多轮记忆：把"那它呢"改写成独立问题再检索（无历史/关开关/失败都原样返回）。
     # 改写只影响检索用的 query，历史里仍记录用户原话。
@@ -47,6 +55,7 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
 
     async def event_stream() -> AsyncIterator[str]:
         yield sse_frame("hits", {
+            "request_id": request_id,
             "question": payload.question,
             "search_question": search_question,
             "rewritten": rewrite.rewritten,
@@ -64,7 +73,15 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
             await asyncio.to_thread(
                 rt.registry.add_history, session_id, payload.question, text, sources, elapsed
             )
-            yield sse_frame("done", {"refused": True, "elapsed_ms": elapsed})
+            metrics.record_ask(result.strategy, True, rewrite.rewritten)
+            log.info(json.dumps({
+                "event": "ask", "request_id": request_id, "session": session_id,
+                "strategy": result.strategy, "rewritten": rewrite.rewritten,
+                "refused": True, "hits": len(hits), "elapsed_ms": elapsed,
+                "question": payload.question[:60],
+            }, ensure_ascii=False))
+            yield sse_frame("done", {"request_id": request_id, "refused": True,
+                                     "elapsed_ms": elapsed})
             return
 
         pieces: list[str] = []
@@ -80,7 +97,15 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
         await asyncio.to_thread(
             rt.registry.add_history, session_id, payload.question, answer, sources, elapsed
         )
-        yield sse_frame("done", {"refused": False, "elapsed_ms": elapsed})
+        metrics.record_ask(result.strategy, False, rewrite.rewritten)
+        log.info(json.dumps({
+            "event": "ask", "request_id": request_id, "session": session_id,
+            "strategy": result.strategy, "rewritten": rewrite.rewritten,
+            "refused": False, "hits": len(hits), "elapsed_ms": elapsed,
+            "chars": len(answer), "question": payload.question[:60],
+        }, ensure_ascii=False))
+        yield sse_frame("done", {"request_id": request_id, "refused": False,
+                                 "elapsed_ms": elapsed})
 
     return StreamingResponse(
         event_stream(),

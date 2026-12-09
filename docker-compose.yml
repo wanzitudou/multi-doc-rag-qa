@@ -24,13 +24,13 @@ services:
       MIN_SCORE: ${MIN_SCORE:-0.40}
       # 模型已预热在镜像里，运行期不联网（否则启动要校验 huggingface 附属文件，慢且不稳）
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
-      # 压测结论：小批量编码用单线程更快（c=8：24 → 69 RPS，p95 904ms → 73ms）
+      # 单线程编码：不是为了更快（实测无差异），而是避免并发时 12 线程 × N 请求互相抢核
       OMP_NUM_THREADS: ${OMP_NUM_THREADS:-1}
       TOKENIZERS_PARALLELISM: "false"
     volumes:
       # 为什么默认用**命名卷**而不是 ./data：Windows 上把宿主目录 bind mount 进来，
       # SQLite 每次 fsync 都要走 9p/gRPC-FUSE，实测吞吐差一倍多（见 README 性能一节）：
-      #   bind mount 26 RPS / p95 795ms，命名卷 42 RPS / p95 179ms，容器本地盘 69 RPS。
+      #   bind mount 27 RPS / p95 443ms，命名卷 41 RPS / p95 188ms（均含 78 个片段的真实检索）。
       # 需要直接在资源管理器里看向量库时，改成下面注释那行即可。
       - chroma-data:/app/data
       # - ./data:/app/data

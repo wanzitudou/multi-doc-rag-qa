@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 
+from ..auth import require_api_key
 from ..ingest import delete_document, ingest_file, safe_filename
 from ..schemas import DeleteResponse, UploadResponse
 from ._common import runtime_of
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_api_key)])
 
 
 @router.post("/upload", response_model=UploadResponse)
