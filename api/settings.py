@@ -53,6 +53,14 @@ class Settings:
     )
     rerank_model: str = os.getenv("RERANK_MODEL", os.getenv("LLM_MODEL", "deepseek-chat"))
 
+    # ---- 多轮记忆（第三阶段）----
+    # 开启后会把"那它呢"这类追问改写成独立问题再检索；一次改写约几十 token。
+    memory_enabled: bool = field(
+        default_factory=lambda: os.getenv("MEMORY_ENABLED", "1").strip().lower()
+        in ("1", "true", "yes", "on")
+    )
+    memory_turns: int = field(default_factory=lambda: _env_int("MEMORY_TURNS", 2))
+
     # ---- LLM（默认值必须与 rag_core 保持一致）----
     llm_model: str = os.getenv("LLM_MODEL", os.getenv("DEEPSEEK_MODEL", "deepseek-chat"))
     llm_base_url: str = os.getenv(

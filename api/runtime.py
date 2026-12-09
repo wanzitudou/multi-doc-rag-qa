@@ -12,6 +12,7 @@ BM25 会跟着失效重建——它和向量矩阵必须同源，否则片段顺
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from typing import Callable, Sequence
 
@@ -22,6 +23,7 @@ from retrieval import Retriever, RetrievalResult
 
 from .ingest import Encoder
 from .llm import stream_answer
+from .memory import RewriteResult, rewrite_question
 from .registry import Registry
 from .settings import Settings
 from .storage import VectorStore
@@ -35,6 +37,8 @@ class Runtime:
     registry: Registry
     retriever: Retriever
     llm_stream: Callable = field(default=stream_answer)
+    # 测试里替换成假的改写函数，避免打真 API
+    rewriter: Callable = field(default=rewrite_question)
 
     # ---------------- 索引 ----------------
     def reload_index(self) -> None:
@@ -74,6 +78,29 @@ class Runtime:
             )
 
         return _do
+
+    # ---------------- 多轮记忆 ----------------
+    async def rewrite(self, session_id: str, question: str) -> RewriteResult:
+        """有历史时把追问改写成独立问题；没历史/关掉开关/出错都原样返回。"""
+        if not self.settings.memory_enabled or session_id == "default":
+            return RewriteResult(question, False, "未开启或无会话")
+        history = await asyncio.to_thread(
+            self.registry.history, session_id, self.settings.memory_turns
+        )
+        if not history:
+            # 没有历史就没有指代可补，连改写函数都不必进（省一次调用、也省一次判断）
+            return RewriteResult(question, False, "无历史")
+        try:
+            return await self.rewriter(
+                question,
+                history,
+                self.settings.api_key,
+                self.settings.llm_model,
+                self.settings.llm_base_url,
+                self.settings.memory_turns,
+            )
+        except Exception:                 # 改写只是"锦上添花"，任何异常都不该让请求失败
+            return RewriteResult(question, False, "改写异常，回退原问题")
 
     @staticmethod
     def sources(hits: Sequence) -> list[dict]:

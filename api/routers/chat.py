@@ -29,19 +29,27 @@ router = APIRouter()
 async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
     rt = runtime_of(request)
     started = time.perf_counter()
+    session_id = payload.session_id or "default"
+
+    # 多轮记忆：把"那它呢"改写成独立问题再检索（无历史/关开关/失败都原样返回）。
+    # 改写只影响检索用的 query，历史里仍记录用户原话。
+    rewrite = await rt.rewrite(session_id, payload.question)
+    search_question = rewrite.question
+
     # 检索是 CPU 密集的（句向量编码 + 余弦），必须在**线程池**里跑。
     # 直接在 async 函数里调用会堵住事件循环：实测 4 并发检索时 /health 的 p95
     # 从 4.5ms 涨到 155.8ms（34 倍），也就是"一个用户提问，其他人全在等"。
     result = await asyncio.to_thread(
-        rt.search, payload.question, payload.top_k, payload.strategy
+        rt.search, search_question, payload.top_k, payload.strategy
     )
     hits, refused = result.hits, result.refused
     sources = rt.sources(hits)
-    session_id = payload.session_id or "default"
 
     async def event_stream() -> AsyncIterator[str]:
         yield sse_frame("hits", {
             "question": payload.question,
+            "search_question": search_question,
+            "rewritten": rewrite.rewritten,
             "refused": refused,
             "strategy": result.strategy,
             "reranked": result.reranked,
@@ -61,7 +69,7 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
 
         pieces: list[str] = []
         async for piece in rt.llm_stream(
-            payload.question, hits, rt.settings.api_key,
+            search_question, hits, rt.settings.api_key,
             rt.settings.llm_model, rt.settings.llm_base_url,
         ):
             pieces.append(piece)
