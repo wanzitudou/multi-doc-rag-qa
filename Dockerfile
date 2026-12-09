@@ -46,7 +46,7 @@ ENV HF_HUB_OFFLINE=1
 
 # ---- 3. 代码层（经常变，放最后）----
 COPY api/ ./api/
-COPY rag_core.py ./
+COPY rag_core.py retrieval.py hybrid_retrieval.py llm_rerank.py ./
 COPY knowledge_base/ ./knowledge_base/
 
 # 向量库与历史落在 /app/data，由 compose 挂卷持久化

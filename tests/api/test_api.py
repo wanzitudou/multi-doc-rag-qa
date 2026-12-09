@@ -268,3 +268,37 @@ def test_ann_query_agrees_with_numpy_ranking(tmp_path: Path):
 
     assert (ann_top["source"], ann_top["index"]) == (hits[0].chunk.source, hits[0].chunk.index)
     assert abs(ann_top["score"] - hits[0].score) < 1e-4
+
+
+# ---------------- 检索策略（第三阶段） ----------------
+def test_ask_accepts_hybrid_strategy(client: TestClient, doc_file: Path):
+    upload(client, doc_file)
+    resp = client.post("/ask", json={"question": "电池能用多久", "session_id": "s5",
+                                     "strategy": "hybrid"})
+    frames = parse_sse(resp.text)
+    assert frames[0][0] == "hits"
+    assert frames[0][1]["strategy"] == "hybrid"
+    assert frames[-1][1]["refused"] is False
+
+
+def test_ask_rejects_unknown_strategy(client: TestClient, doc_file: Path):
+    upload(client, doc_file)
+    resp = client.post("/ask", json={"question": "电池能用多久", "strategy": "magic"})
+    assert resp.status_code == 422      # pydantic 的 Literal 直接拦下来，不进入检索
+
+
+# ---------------- 检索策略（第三阶段） ----------------
+def test_ask_accepts_hybrid_strategy(client: TestClient, doc_file: Path):
+    upload(client, doc_file)
+    resp = client.post("/ask", json={"question": "电池能用多久", "session_id": "s5",
+                                     "strategy": "hybrid"})
+    frames = parse_sse(resp.text)
+    assert frames[0][0] == "hits"
+    assert frames[0][1]["strategy"] == "hybrid"
+    assert frames[-1][1]["refused"] is False
+
+
+def test_ask_rejects_unknown_strategy(client: TestClient, doc_file: Path):
+    upload(client, doc_file)
+    resp = client.post("/ask", json={"question": "电池能用多久", "strategy": "magic"})
+    assert resp.status_code == 422      # pydantic 的 Literal 直接拦下来，不进入检索

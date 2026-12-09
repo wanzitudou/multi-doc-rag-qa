@@ -35,12 +35,23 @@ class Settings:
     chroma_dir: Path | None = None      # None → data_dir / "chroma"
     db_path: Path | None = None         # None → data_dir / "app.db"
     upload_dir: Path | None = None      # None → data_dir / "uploads"
+    rerank_cache: Path | None = None    # None → data_dir / "rerank_cache.json"
 
     # ---- 索引 ----
     collection: str = os.getenv("CHROMA_COLLECTION", "kb_main")
     embed_model: str = os.getenv("EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
     top_k: int = field(default_factory=lambda: _env_int("TOP_K", 5))
     min_score: float = field(default_factory=lambda: _env_float("MIN_SCORE", 0.40))
+
+    # ---- 检索策略（第三阶段）----
+    # 默认纯向量：50 条评测里它比 hybrid 高（hit@1 82.5 vs 80），保持默认即最优。
+    retrieval_strategy: str = os.getenv("RETRIEVAL_STRATEGY", "vector")
+    # rerank 要每题多花约 950 token，默认关；打开后按 query 缓存，重复问题不再计费。
+    rerank_enabled: bool = field(
+        default_factory=lambda: os.getenv("RERANK_ENABLED", "0").strip().lower()
+        in ("1", "true", "yes", "on")
+    )
+    rerank_model: str = os.getenv("RERANK_MODEL", os.getenv("LLM_MODEL", "deepseek-chat"))
 
     # ---- LLM（默认值必须与 rag_core 保持一致）----
     llm_model: str = os.getenv("LLM_MODEL", os.getenv("DEEPSEEK_MODEL", "deepseek-chat"))
@@ -61,6 +72,8 @@ class Settings:
             object.__setattr__(self, "db_path", base / "app.db")
         if self.upload_dir is None:
             object.__setattr__(self, "upload_dir", base / "uploads")
+        if self.rerank_cache is None:
+            object.__setattr__(self, "rerank_cache", base / "rerank_cache.json")
         for path in (self.data_dir, self.chroma_dir, self.upload_dir, self.db_path.parent):
             Path(path).mkdir(parents=True, exist_ok=True)
 

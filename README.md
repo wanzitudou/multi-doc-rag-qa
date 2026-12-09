@@ -279,7 +279,7 @@ docker compose build \
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/upload` | multipart 上传 `.txt/.md/.pdf`；返回 `action=created/updated/unchanged` 与片段数 |
-| POST | `/ask` | 提问，`text/event-stream` 流式返回；先发引用 `hits`，再发 `token`，最后 `done` |
+| POST | `/ask` | 提问，`text/event-stream` 流式返回；先发引用 `hits`（含 `strategy`/`reranked`），再发 `token`，最后 `done`；请求体可传 `strategy=vector\|hybrid` |
 | GET | `/history?session_id=xxx` | 该会话的问答历史（问题、答案、引用、耗时） |
 | GET | `/documents` | 已入库文档列表（doc_id / 片段数 / 指纹 / 更新时间） |
 | DELETE | `/documents/{source}` | 按文件名删除，返回删掉的片段数 |
@@ -320,6 +320,61 @@ curl -N -X POST http://127.0.0.1:8000/ask \
 
 ---
 
+## 🔁 检索策略与回归（第三阶段）
+
+前两阶段做的是"能跑、能被集成"，这一阶段解决两件事：**策略可切换** 与 **改动有护栏**。
+
+### 1）三种策略，默认只用最稳的那个
+
+| 策略 | hit@1 | hit@3 | hit@5 | MRR | 说明 |
+|---|---|---|---|---|---|
+| `vector`（默认） | **82.5%** | **95.0%** | **100%** | **0.890** | 纯余弦，最快，50 条里没有一条漏出 top-5 |
+| `hybrid` | 80.0% | 87.5% | 97.5% | 0.859 | 向量 + BM25 + RRF；**在本语料上略降** |
+| `vector+rerank` | 100% | 100% | 100% | — | 每题多花约 950 token（50 题共 4.7 万），默认关 |
+
+结论很反直觉但必须照着数据说：**混合检索在这个语料上是减分的**。
+原因是 78 个片段、4 份文档、问题几乎都是"文档里原句改写"，BM25 那一路只会把
+同义词近似、字面更接近的片段挤进来，把原本对的第一名挤掉。
+
+所以"转正"不等于"默认开启"：hybrid 现在是**正式可选策略**（API 参数 / 网页端下拉 / 配置项），
+有单测（`tests/test_retrieval.py`）和回归基线，但默认仍是 `vector`。
+等语料里出现大量型号、报错码、缩写时，再按回归数据决定是否切换。
+
+```bash
+# 服务端默认策略
+RETRIEVAL_STRATEGY=hybrid uvicorn api.main:app --port 8000
+# 单次请求覆盖
+curl -N -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" \
+  -d '{"question":"IPX7 能泡水吗","strategy":"hybrid"}'
+# rerank（花钱，默认关；按 query 缓存，重复问题不再计费）
+RERANK_ENABLED=1 uvicorn api.main:app --port 8000
+```
+
+### 2）50 条固定回归：改代码前先有一条"拦得住"的线
+
+```bash
+python eval_regression.py                    # 跑 vector+hybrid 并与基线比对（约 20 秒）
+python eval_regression.py --update-baseline  # 确认变好后更新基线
+python eval_regression.py --selftest         # 不联网自检（CI 每次都跑）
+```
+
+- 基线文件：`eval_results/baseline.json`（每次评测另存带日期的完整报告）；
+- 判定：hit@1/@3/@5 容差 2.5pp（50 条里错 1 条）、MRR 容差 0.02、拒答数容差 1 条；
+  超出就 **exit 1**，可以直接挂到提交前检查或 CI 上；
+- 还会打印"哪几条从命中变成未命中"，定位退化比看总分有用；
+- CI 只跑 `--selftest`（假编码器，不下载模型），真实的 50 条评测留在本地跑——
+  跑它需要 95MB 向量模型，这条边界要提前说清楚，免得被问"CI 为什么不跑真评测"。
+
+### 3）这一阶段顺手修的一个真 bug
+
+`hybrid_retrieval.py` 原来用 `id(chunk)` 做片段身份键。它只在"同一个对象"下成立：
+索引一旦重建（上传文档、改知识库），片段对象会换新，旧 BM25 索引里的 id 全部对不上，
+结果是**静默丢召回**——不报错，只是答案变差。现在改用 `(文件名, 片段序号)` 做键，
+并加了 `test_bm25_is_rebuilt_when_index_changes` 盯着它。
+
+
+---
+
 ## 📝 版本演进
 
 | 版本 | 做法 | 为什么改 |
@@ -330,6 +385,7 @@ curl -N -X POST http://127.0.0.1:8000/ask \
 | **V4** | 换中文模型 + 结构优先切块 + 评测脚本 + 引用溯源 + 拒答阈值 | 从"能跑"到"可量化、可信任"（本文档的参数表就是这一步的产出） |
 | **V5（进行中）** | 50 条评测 + BM25/RRF 实验 + LLM rerank/可答性判断 | 扩负样本后发现阈值拒答不够；详见 [`V5_PROGRESS.md`](V5_PROGRESS.md)，默认链路仍是 V4 |
 | **V5.1（2026-12-07）** | 修 8 处边界 bug（空库崩溃、静默回退、缓存指纹、hybrid 误拒、`bool("false")` 等）+ 31 个单测 + CI + 依赖锁定 | 从"能演示"到"敢被追问"：默认链路不变，但每个 bug 都有回归测试；详见 [`docs/改造说明-2026-12-07.md`](docs/改造说明-2026-12-07.md) |
+| **V6.1（2026-12-09）** | 检索策略层 `retrieval.py`（vector/hybrid/rerank 统一入口）+ 50 条固定回归基线（`eval_regression.py`，超容差 exit 1）+ 修 BM25 的 `id()` 身份键 bug | 从"能集成"到"改得放心"：策略可选但不乱开，任何改动先过 50 条回归 |
 | **V6（2026-12-08）** | 新增 `api/`：FastAPI 三个接口 + SSE + Chroma 落盘 + 内容哈希增量 + PDF 解析 + Docker 一键起；测试 31 → 46 | 从"能演示"到"能被集成"：检索内核没动，外面套了一层可被程序调用的接口，并解决了"重启就丢索引" |
 
 ---
@@ -366,7 +422,7 @@ curl -N -X POST http://127.0.0.1:8000/ask \
    等语料变大、专有名词变多再验证。
 3. **评测集偏小**：V4 基线是 15 条问题 + 4 条负样本；V5 实验扩到 40 正 + 10 负，
    仍然不足以支撑"准确率"级别的结论。
-4. **单轮问答**：没有多轮对话历史，追问"那它呢"会失效（第三阶段）。HTTP 接口里的
+4. **单轮问答**：没有多轮对话历史，追问"那它呢"会失效（下一阶段：会话状态 + 指代改写）。HTTP 接口里的
    `/history` 只是把问答存下来可查，并不参与改写问题。
 5. **只支持 .txt / .md / .pdf**：Word、网页、表格还没接。扫描版 PDF（没有文本层）
    会明确报错"需要 OCR"，不会把空文档静默入库。

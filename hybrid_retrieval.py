@@ -64,6 +64,11 @@ def build_bm25(chunks: list[rag.Chunk]) -> BM25Index:
     return BM25Index(chunks=chunks, bm25=BM25Okapi(tokens), tokens=tokens)
 
 
+def _chunk_key(chunk: rag.Chunk) -> tuple[str, int]:
+    """片段身份：文件名 + 文件内序号（唯一且跨进程稳定）。"""
+    return (chunk.source, chunk.index)
+
+
 def _vector_ranked(question: str, index: rag.Index, candidates: int) -> list[rag.Hit]:
     hits, _ = rag.search(question, index, top_k=candidates, min_score=0.0)
     return hits
@@ -88,36 +93,41 @@ def search_hybrid(
         return [], True
 
     vector_hits = _vector_ranked(question, index, candidates)
-    cosine_by_id = {id(h.chunk): h.score for h in vector_hits}
+    # 用 (文件名, 片段序号) 做身份键，而不是 id(chunk)：
+    # id() 只在"同一个对象"下成立，索引重建（reload）后片段对象会换新，
+    # 旧 BM25 索引里的 id 就对不上了 —— 那会静默丢召回，比报错更难查。
+    cosine_by_key = {_chunk_key(h.chunk): h.score for h in vector_hits}
 
     query_tokens = tokenize(question)
     bm25_scores = bm25_index.bm25.get_scores(query_tokens)
     bm25_order = sorted(
         range(len(bm25_scores)), key=lambda i: bm25_scores[i], reverse=True
     )[:candidates]
-    bm25_by_id = {
-        id(bm25_index.chunks[i]): float(bm25_scores[i]) for i in bm25_order
+    bm25_by_key = {
+        _chunk_key(bm25_index.chunks[i]): float(bm25_scores[i]) for i in bm25_order
     }
 
-    rrf: dict[int, float] = {}
+    rrf: dict[tuple[str, int], float] = {}
     for rank, hit in enumerate(vector_hits, start=1):
-        rrf[id(hit.chunk)] = rrf.get(id(hit.chunk), 0.0) + vector_weight / (rrf_k + rank)
+        key = _chunk_key(hit.chunk)
+        rrf[key] = rrf.get(key, 0.0) + vector_weight / (rrf_k + rank)
     for rank, idx in enumerate(bm25_order, start=1):
         if bm25_scores[idx] <= 0:
             continue
-        key = id(bm25_index.chunks[idx])
+        key = _chunk_key(bm25_index.chunks[idx])
         rrf[key] = rrf.get(key, 0.0) + bm25_weight / (rrf_k + rank)
 
     ordered = sorted(rrf.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
-    chunk_by_id = {id(c): c for c in index.chunks}
+    chunk_by_key = {_chunk_key(c): c for c in index.chunks}
     hits = [
         HybridHit(
-            chunk=chunk_by_id[key],
+            chunk=chunk_by_key[key],
             rrf=score,
-            cosine=cosine_by_id.get(key, 0.0),
-            bm25=bm25_by_id.get(key, 0.0),
+            cosine=cosine_by_key.get(key, 0.0),
+            bm25=bm25_by_key.get(key, 0.0),
         )
         for key, score in ordered
+        if key in chunk_by_key
     ]
     # 拒答要看"向量路 top-1 的余弦分"，而不是融合结果前 top_k 里的最大余弦分：
     # BM25 有可能把向量 top-1 挤出 top_k，那样拿剩余片段的最大分去比阈值，

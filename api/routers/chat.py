@@ -1,7 +1,8 @@
 """问答路由：`POST /ask`（SSE 流式）+ `GET /history`（会话历史）。
 
 SSE 的四个事件，顺序固定：
-1. `hits`    —— 引用来源（在第一个 token 之前发出，前端可以先渲染"出处"）
+1. `hits`    —— 引用来源（在第一个 token 之前发出，前端可以先渲染"出处"），
+                同时回报本次用的 `strategy` 与是否 `reranked`
 2. `token`   —— 一个或多个增量文本（参考 0~N 次）
 3. `done`    —— 结束，带 `refused` 与 `elapsed_ms`
 异常情况不会中断流，而是把错误文本作为 token 发出去，客户端总能收到 `done`。
@@ -27,13 +28,19 @@ router = APIRouter()
 async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
     rt = runtime_of(request)
     started = time.perf_counter()
-    hits, refused = rt.search(payload.question, top_k=payload.top_k)
+    result = rt.search(payload.question, top_k=payload.top_k, strategy=payload.strategy)
+    hits, refused = result.hits, result.refused
     sources = rt.sources(hits)
     session_id = payload.session_id or "default"
 
     async def event_stream() -> AsyncIterator[str]:
-        yield sse_frame("hits", {"question": payload.question, "refused": refused,
-                                 "sources": sources})
+        yield sse_frame("hits", {
+            "question": payload.question,
+            "refused": refused,
+            "strategy": result.strategy,
+            "reranked": result.reranked,
+            "sources": sources,
+        })
 
         if refused:
             # 拒答时**不调用**大模型：这是省钱与压幻觉的关键一步

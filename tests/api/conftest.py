@@ -21,6 +21,7 @@ from api.registry import Registry  # noqa: E402
 from api.runtime import Runtime, empty_index  # noqa: E402
 from api.settings import Settings  # noqa: E402
 from api.storage import VectorStore  # noqa: E402
+from retrieval import Retriever  # noqa: E402
 from tests.api._helpers import TEST_DOC, FakeEncoder, FakeLLM  # noqa: E402
 
 
@@ -41,7 +42,7 @@ def runtime(tmp_path: Path) -> Runtime:
         encoder=encoder,
         store=store,
         registry=registry,
-        index=empty_index(encoder),
+        retriever=Retriever(empty_index(encoder), strategy="vector"),
         llm_stream=FakeLLM(),
     )
 

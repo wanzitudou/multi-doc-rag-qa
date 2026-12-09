@@ -14,6 +14,9 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500, description="用户问题")
     session_id: str | None = Field(default=None, max_length=128, description="会话标识，用于查历史")
     top_k: int = Field(default=5, ge=1, le=10, description="召回片段数")
+    strategy: Literal["vector", "hybrid"] | None = Field(
+        default=None, description="检索策略；不传则用服务端默认（默认 vector）"
+    )
 
 
 class SourceRef(BaseModel):
