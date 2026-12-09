@@ -242,20 +242,37 @@ uvicorn api.main:app --port 8000
 **Docker 一把起**
 
 ```bash
-docker compose up --build      # 首次构建约 3–30 分钟（取决于网络，见下方说明）；之后改代码重建约 6 秒
+docker compose up --build      # 冷构建约 12 分钟（见下方实测拆解）；只改代码重建 6–21 秒
 curl http://127.0.0.1:8000/health
 ```
 
-> **国内网络的两个坑（都实测过）**
-> 1. `docker build` 拉基础镜像报 `failed to fetch oauth token ... Bad Gateway`：
->    Docker Hub 鉴权被挡。先从镜像站拉下来再打本地标签即可：
->    ```bash
->    docker pull docker.m.daocloud.io/library/python:3.12-slim
->    docker tag docker.m.daocloud.io/library/python:3.12-slim python:3.12-slim
->    ```
-> 2. `pip install torch --index-url .../whl/cpu` 下载 209MB 时反复 `SSL: UNEXPECTED_EOF`、
->    实测花了 20 分钟（重试能续传，最终成功）。急的话把 Dockerfile 里那行换成阿里云镜像
->    `https://mirrors.aliyun.com/pytorch-wheels/cpu`（实测可访问）。
+**构建耗时实测（2026-12-09，Windows 11 + Docker Desktop 29.10.1）**
+
+| 场景 | 耗时 | 说明 |
+|---|---|---|
+| 冷构建（官方源） | **31 分钟** | torch 209MB 从 `download.pytorch.org` 下，实测 435 KB/s 且反复 `SSL: UNEXPECTED_EOF` |
+| 冷构建（换源后） | **11.5 分钟** | 依赖层 158s + 模型预热 420s + 导出 108s |
+| 只改代码重建 | **6–21 秒** | 依赖层与模型层命中缓存（Dockerfile 里依赖在前、代码在后） |
+| 容器启动 → `/health` 200 | **12 秒** | 设了 `HF_HUB_OFFLINE=1`，不再联网校验模型 |
+
+冷构建剩下的 420 秒几乎全在**预下载 95MB 向量模型**（`hf-mirror.com` 在容器里只有 ~230 KB/s，还会断流重试）。
+这是"3 分钟能问答"的取舍：如果不预热，这 420 秒会挪到第一次请求上，用户第一次提问要等 7 分钟。
+
+三个 build-arg 可覆盖（也可写进 `.env`）：
+
+```bash
+docker compose build \
+  --build-arg TORCH_INDEX_URL=https://mirror.sjtu.edu.cn/pytorch-wheels/cpu \
+  --build-arg PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
+```
+
+| 参数 | 默认 | 国内推荐 | 依据（容器内实测） |
+|---|---|---|---|
+| `BASE_IMAGE` | `python:3.12-slim` | 镜像站地址（如 `docker.m.daocloud.io/library/python:3.12-slim`） | Docker Hub 鉴权偶发 `Bad Gateway` |
+| `TORCH_INDEX_URL` | 官方 CPU 源 | 交大镜像 | 官方 435 KB/s ↔ 交大 **21 MB/s**（209MB 从 20 分钟降到 10 秒） |
+| `PIP_INDEX_URL` | 官方 PyPI | 腾讯云镜像 | 容器内实测：官方 0.10 MB/s、阿里 0.08、清华 1.15、腾讯 **19.9 MB/s** |
+
+> 注意：`PIP_INDEX_URL` 只在**构建期**生效，不会传进容器运行时；`HF_HUB_OFFLINE=1` 才是运行期的开关。
 
 **接口一览**
 

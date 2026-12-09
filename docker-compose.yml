@@ -6,7 +6,13 @@
 #     2) api.volumes 改成 - chroma-data:/app/data
 services:
   api:
-    build: .
+    build:
+      context: .
+      # 三个都可用 .env / 环境变量覆盖；默认走官方源，国内建议在 .env 里改 TORCH_INDEX_URL
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-python:3.12-slim}
+        TORCH_INDEX_URL: ${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cpu}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
     image: multi-doc-rag-api:0.2.0
     ports:
       - "8000:8000"
@@ -19,6 +25,8 @@ services:
       KNOWLEDGE_DIR: /app/knowledge_base
       CHROMA_DIR: /app/data/chroma
       MIN_SCORE: ${MIN_SCORE:-0.40}
+      # 模型已预热在镜像里，运行期不联网（否则启动要校验 huggingface 附属文件，慢且不稳）
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
     volumes:
       # 只挂业务数据（向量库 / sqlite / 上传文件）。
       # **不要**再挂一个卷到 /root/.cache/huggingface —— 镜像里已经把模型预热在那，
