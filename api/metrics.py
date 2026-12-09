@@ -69,7 +69,9 @@ class Metrics:
             ask_rewritten = self._ask_rewritten
             by_strategy = dict(self._by_strategy)
 
-        latencies = [r.elapsed_ms for r in records]
+        # 顶层分位数只统计 /ask：/health 是 1ms 级的探针，混进来会把 p95 稀释成"看起来很快"，
+        # 掩盖真正要看的业务接口延迟。其它路径的 p95 在 by_path 里单独给。
+        latencies = [r.elapsed_ms for r in records if r.path == "/ask"]
         by_path: dict[str, list[float]] = {}
         for record in records:
             by_path.setdefault(record.path, []).append(record.elapsed_ms)
@@ -89,6 +91,8 @@ class Metrics:
                 "p99": round(_quantile(latencies, 0.99), 1),
                 "max": round(max(latencies), 1) if latencies else 0.0,
             },
+            "latency_scope": "/ask",
+            "latency_scope": "/ask",
             "by_path": {
                 path: {"count": len(values),
                        "p95": round(_quantile(values, 0.95), 1)}

@@ -341,7 +341,7 @@ Windows 11 + Docker Desktop（12 核 / 7.6GB 给容器），c=8、32 个请求�
 |---|---|---|
 | 鉴权 | `X-API-Key` 头，`API_KEYS` 逗号分隔 | 留空 = 不鉴权（本地/演示默认），启动日志会 warning |
 | 限流 | 每 Key × 每路径一个令牌桶（`RATE_LIMIT_RPS` / `RATE_LIMIT_BURST`） | 超限 429 + `Retry-After`；只限 `/ask`、`/upload` |
-| 指标 | `/metrics`（JSON，或 `?format=prometheus`） | 5 分钟滑动窗口，最多留 5000 个样本算分位数 |
+| 指标 | `/metrics`（JSON，或 `?format=prometheus`） | 5 分钟滑动窗口，最多留 5000 个样本；顶层分位数**只统计 `/ask`**，其它路径的 p95 在 `by_path` 里 |
 | 日志 | 每次问答一行 JSON（`rag.ask`） | 带 `request_id`，与 SSE 的 `hits/done` 事件对得上 |
 
 ```bash
