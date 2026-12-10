@@ -48,6 +48,20 @@ class Runtime:
         self.answer_cache.clear()      # 知识库变了，旧答案必须立刻失效
 
     @property
+    def config_signature(self) -> str:
+        """会影响答案的运行时配置：向量模型、切块参数、是否 rerank、生成模型。
+
+        缓存键必须带上它，否则"打开 rerank / 换模型"之后仍会回放旧答案。
+        生成用的 Prompt 模板如果被改，也应在这里加版本号（当前未加，见 I6 的残留风险）。
+        """
+        return "|".join([
+            str(self.settings.embed_model),
+            f"{rag.CHUNK_SIZE}/{rag.CHUNK_OVERLAP}/{rag.PACK_UNTIL}",
+            f"rerank={int(self.settings.rerank_enabled)}:{self.settings.rerank_model}",
+            f"llm={self.settings.llm_model}",
+        ])
+
+    @property
     def kb_version(self) -> str:
         """知识库版本：片段数 + 登记表最后更新时间。上传/删除后必变。"""
         records = self.registry.documents()

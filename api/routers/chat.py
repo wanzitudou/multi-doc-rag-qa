@@ -55,7 +55,8 @@ async def ask(payload: AskRequest, request: Request) -> StreamingResponse:
     cached: CachedAnswer | None = None
     if rt.settings.answer_cache_enabled:
         cache_key = AnswerCache.make_key(
-            search_question, strategy, payload.top_k, rt.settings.min_score, rt.kb_version
+            search_question, strategy, payload.top_k, rt.settings.min_score,
+            rt.kb_version, rt.config_signature,
         )
         cached = rt.answer_cache.get(cache_key)
 

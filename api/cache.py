@@ -125,8 +125,15 @@ class AnswerCache:
 
     @staticmethod
     def make_key(question: str, strategy: str, top_k: int, min_score: float,
-                 kb_version: str) -> str:
-        raw = f"{question}\x00{strategy}\x00{top_k}\x00{min_score:.4f}\x00{kb_version}"
+                 kb_version: str, config: str = "") -> str:
+        """键必须覆盖"任何会改变答案的东西"。
+
+        `config` 是运行时配置签名（模型 / 切块参数 / 是否 rerank / 生成模型）。
+        少了它就会出现：打开 rerank 之后，**旧的非 rerank 答案还被回放**——
+        这是不变量的真反例（详见 docs/不变量清单-2026-12-10.md 的 I6）。
+        """
+        raw = (f"{question}\x00{strategy}\x00{top_k}\x00{min_score:.4f}"
+               f"\x00{kb_version}\x00{config}")
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
     def get(self, key: str) -> CachedAnswer | None:

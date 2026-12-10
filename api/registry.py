@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS documents (
     doc_id      TEXT PRIMARY KEY,
     source      TEXT UNIQUE NOT NULL,
     fingerprint TEXT NOT NULL,
+    chunk_params TEXT NOT NULL DEFAULT '',   -- 切块参数；变了必须重切（见 I17）
     chunks      INTEGER NOT NULL,
     updated_at  TEXT NOT NULL
 );
@@ -50,6 +51,7 @@ class DocumentRecord:
     fingerprint: str
     chunks: int
     updated_at: str
+    chunk_params: str = ""
 
 
 class Registry:
@@ -60,6 +62,14 @@ class Registry:
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            self._migrate(conn)
+
+    def _migrate(self, conn) -> None:
+        """老库补列：chunk_params 是 2026-12-10 加的，旧行留空串 → 下次入库会自动重算一次。"""
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
+        if "chunk_params" not in cols:
+            conn.execute("ALTER TABLE documents ADD COLUMN chunk_params TEXT NOT NULL DEFAULT ''")
+            conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=10)
@@ -76,14 +86,16 @@ class Registry:
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO documents (doc_id, source, fingerprint, chunks, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO documents (doc_id, source, fingerprint, chunk_params, chunks, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(source) DO UPDATE SET
                     fingerprint = excluded.fingerprint,
+                    chunk_params = excluded.chunk_params,
                     chunks      = excluded.chunks,
                     updated_at  = excluded.updated_at
                 """,
-                (record.doc_id, record.source, record.fingerprint, record.chunks, record.updated_at),
+                (record.doc_id, record.source, record.fingerprint,
+                 record.chunk_params, record.chunks, record.updated_at),
             )
 
     def delete_document(self, source: str) -> None:

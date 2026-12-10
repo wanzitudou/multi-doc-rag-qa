@@ -74,15 +74,19 @@ def ingest_file(
     path = Path(path)
     source = path.name
     fingerprint = file_fingerprint(path)
+    # 切块参数也是"入库输入"的一部分：改了 CHUNK_SIZE 却不重切，索引内容就和配置不符了。
+    # 这条是属性/不变量排查里发现的真反例（见 docs/不变量清单-2026-12-10.md 的 I17）。
+    params = f"{chunk_size}/{overlap}/{pack_until}"
     record = registry.get_document(source)
 
-    if record and record.fingerprint == fingerprint:
+    if record and record.fingerprint == fingerprint and record.chunk_params == params:
         return {
             "doc_id": record.doc_id,
             "source": source,
             "chunks": record.chunks,
             "action": "unchanged",
             "fingerprint": fingerprint,
+            "chunk_params": params,
         }
 
     text = read_document(path)
@@ -102,14 +106,21 @@ def ingest_file(
         doc_id, action = uuid.uuid4().hex[:12], "created"
 
     written = store.upsert(chunks, embeddings, fingerprint=fingerprint, doc_id=doc_id)
-    registry.save_document(
-        DocumentRecord(
-            doc_id=doc_id, source=source, fingerprint=fingerprint,
-            chunks=written, updated_at=now_iso(),
+    try:
+        registry.save_document(
+            DocumentRecord(
+                doc_id=doc_id, source=source, fingerprint=fingerprint,
+                chunk_params=params, chunks=written, updated_at=now_iso(),
+            )
         )
-    )
+    except Exception:
+        # 登记表写失败就把刚写进去的片段回滚，避免"向量库里有一份、登记表里没有"的孤儿（I9）。
+        # 更新场景下旧片段已被删掉，这次回滚会让这篇文档暂时缺失——这是没有跨库事务的代价，
+        # 但至少不会留下永远清不掉、也算不进统计的孤儿片段。
+        store.delete_source(source)
+        raise
     return {"doc_id": doc_id, "source": source, "chunks": written,
-            "action": action, "fingerprint": fingerprint}
+            "action": action, "fingerprint": fingerprint, "chunk_params": params}
 
 
 def delete_document(source: str, store: VectorStore, registry: Registry) -> int:
