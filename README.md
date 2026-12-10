@@ -184,7 +184,7 @@ python eval_newbank.py --selftest # 只校验评测集本身（CI 用）
 
 ## 🧪 运行效果
 
-<img width="939" height="1116" alt="image" src="https://github.com/user-attachments/assets/e77174cc-d14c-4904-a1cd-836146a268ab" />
+<img width="700" height="1297" alt="运行效果：问 Python venv 创建虚拟环境，带引用与检索来源" src="docs/demo-venv-2026-12-10.png" />
 
 
 **示例一：能答的问题（真实运行输出，top_k=5）**
