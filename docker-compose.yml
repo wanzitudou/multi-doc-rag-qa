@@ -34,6 +34,9 @@ services:
       # 需要直接在资源管理器里看向量库时，改成下面注释那行即可。
       - chroma-data:/app/data
       # - ./data:/app/data
+      # 知识库改为挂载宿主目录（只读）：换文档后重启即生效，不必重建镜像。
+      # 首次启动会把 knowledge_base/ 里所有文档增量入库；删掉的旧文档需清空索引才会消失。
+      - ./knowledge_base:/app/knowledge_base:ro
       # **不要**再挂一个卷到 /root/.cache/huggingface —— 镜像里已经把模型预热在那，
       # 挂一个空卷上去会把预热的模型盖掉，启动时会重新下 95MB，等于白预热。
     restart: unless-stopped
@@ -48,7 +51,41 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 60s
+      # 448 篇、约 186 万字，首次全量切块+编码需要几分钟；给足启动窗口避免误判 unhealthy
+      start_period: 600s
+
+  # Streamlit 对话界面：复用 api 镜像（已含 streamlit + 中文向量模型），
+  # 只需把 app.py 挂进去；检索走本地 rag_core，不依赖 api 容器。
+  ui:
+    image: multi-doc-rag-api:0.3.0
+    ports:
+      - "8501:8501"
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      HF_HUB_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+      TOKENIZERS_PARALLELISM: "false"
+      KNOWLEDGE_DIR: /app/knowledge_base
+    volumes:
+      - ./app.py:/app/app.py:ro
+      - ./knowledge_base:/app/knowledge_base:ro
+    working_dir: /app
+    command:
+      - streamlit
+      - run
+      - app.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+    restart: unless-stopped
+    # 镜像自带 HEALTHCHECK 探 8000（那是 api 的端口），这里覆盖成 Streamlit 的 8501
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
 volumes:
   chroma-data:
