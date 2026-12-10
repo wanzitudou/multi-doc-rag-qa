@@ -1,0 +1,46 @@
+部署 Dify
+      
+        只要能运行 Docker，就能部署 Dify：笔记本、内网服务器或云端虚拟机均可。推荐使用 Docker Compose，也可在下方选择其他方式。
+      
+      
+        使用 Docker Compose 部署
+        
+          常见问题
+          ·
+          GitHub Releases
+        
+      
+    
+  
+
+  
+    
+      需要修改或调试平台代码时，可从源码运行服务。
+    
+    
+      使用 aaPanel 部署 Dify，或管理 AWS 上已有的 Dify Premium 实例。
+    
+    
+      配置端口、存储、向量数据库等核心选项。
+    
+    
+      排查启动、Docker 与集成相关的常见问题。
+    
+    
+      登录你的实例，创建第一个应用。
+    
+    
+      向社区提问，或反馈你遇到的问题。
+      
+        Discord
+        ·
+        GitHub Issues
+        ·
+        讨论区
+      
+    
+  
+
+  
+    
+    在 Dify Enterprise 中，你可以将 Dify [部署在 Kubernetes 上](https://enterprise-docs.dify.ai/zh/deploy/checklist) 实现高可用。如需了解更多，请 [联系销售](https://share-na2.hsforms.com/1O3Rajx4URXm88UzneXYpCw40s9fk)。

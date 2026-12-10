@@ -1,0 +1,54 @@
+> 本文档由 AI 自动翻译。如有任何不准确之处，请参考 [英文原版](/en/self-host/use-dify/workspace/team-members-management)。
+
+在 **设置** > **成员** 中添加和管理工作空间成员。每个成员的访问权限由其角色决定。
+
+## 角色
+
+内置角色共有四种：
+
+- **所有者**：拥有工作空间的完全控制权，每个工作空间仅一名。
+- **管理员**：管理成员和模型供应商，并拥有编辑者的全部权限。
+- **编辑者**：创建、编辑和删除应用与知识库。
+- **普通成员**：仅可使用已发布的应用。
+
+**所有者**、**管理员** 和 **编辑者** 角色可 **创建** 知识库；而谁能 **查看和使用** 某个已有知识库，则由该知识库自身的设置控制。详见 [调整知识库设置](/zh/self-host/use-dify/knowledge/manage-knowledge/introduction)。
+
+在 Dify Enterprise 中，你可以创建 [自定义角色](https://enterprise-docs.dify.ai/zh/use/workspace/roles-and-permissions)，为成员精细分配权限，并控制其可访问的应用和知识库。如需了解更多，请 [联系销售](https://share-na2.hsforms.com/1O3Rajx4URXm88UzneXYpCw40s9fk)。
+
+## 添加成员
+
+所有者和管理员可添加成员。
+
+**前提条件**：
+
+- 将 `CONSOLE_WEB_URL` 设为受邀者访问 Dify 所用的完整地址，如 `https://dify.example.com`。所有邀请链接都基于它生成。
+- 通过 `MAIL_TYPE` 配置邮件服务，Dify 才能发送邀请邮件。
+
+详见 [`CONSOLE_WEB_URL`](/zh/self-host/deploy/configuration/environments#console_web_url) 和 [邮件配置](/zh/self-host/deploy/configuration/environments#邮件配置)。
+
+点击 **添加**，输入一个或多个邮箱地址，选择角色并发送邀请。系统会向每个地址发送一封含邀请链接的邮件。这些链接也会显示在 **邀请已发送** 对话框中，可直接复制并分享。
+
+邀请链接默认在 72 小时后过期（可通过 `INVITE_EXPIRY_HOURS` 调整）；若对方未及时接受，可再次邀请以发送新链接。
+
+  在 Dify Enterprise 中，可从 Okta、Microsoft Entra ID 等身份提供商 [自动同步成员](https://enterprise-docs.dify.ai/zh/administer/members/synchronization/sync-team-members)，无需逐个邀请。如需了解更多，请 [联系销售](https://share-na2.hsforms.com/1O3Rajx4URXm88UzneXYpCw40s9fk)。
+
+## 管理成员
+
+**变更角色**：所有者和管理员可变更任意成员的角色，变更会在该成员下次操作时生效，即使其当前处于登录状态。所有者的角色只能通过转移所有权来变更。
+
+**移除成员**：所有者和管理员可移除任意成员，被移除后成员会立即失去工作空间访问权限。其创建的应用与知识库仍保留在工作空间中。任何人都无法移除所有者。
+
+变更角色和移除成员同样会作用于该成员的 [个人访问令牌](/zh/self-host/use-dify/workspace/personal-account-management#个人访问令牌)，从每个令牌下次使用时起生效。
+
+**转移所有权**：只有所有者才能转移所有权。转移需通过发送至所有者邮箱的验证码确认。确认后，所选成员成为新的所有者，原所有者变更为普通成员。
+
+验证码通过邮件发送，因此转移所有权需要先配置好邮件服务（`MAIL_TYPE`）。详见 [邮件配置](/zh/self-host/deploy/configuration/environments#邮件配置)。
+
+## 故障排查
+
+| 现象 | 排查方向 |
+|:--|:--|
+| 受邀者收不到邀请邮件 | 只有配置了 `MAIL_TYPE` 才会发送邮件。也可从 **邀请已发送** 对话框复制邀请链接，直接分享给对方。 |
+| 邀请链接打不开 | 所有链接都基于 `CONSOLE_WEB_URL` 生成。将它设为受邀者访问 Dify 所用的完整地址。 |
+| 邀请链接已过期 | 链接默认有效期为 72 小时。对同一邮箱重新发起邀请，即可生成新链接。 |
+| 转移所有权时收不到验证码 | 验证码发送到所有者的邮箱，因此必须配置 `MAIL_TYPE`。 |

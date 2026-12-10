@@ -1,0 +1,40 @@
+> 本文档由 AI 自动翻译。如有任何不准确之处，请参考 [英文原版](/en/self-host/use-dify/knowledge/knowledge-pipeline/publish-knowledge-pipeline)。
+
+完成知识流水线的编排和调试后，点击 **发布** 并在弹窗中点击 **确认**，即成功发布知识流水线。
+
+  
+
+    
+      ![发布确认](/images/use-dify/knowledge/create-knowledge-pipeline-12-01.png)
+    
+
+  
+  
+
+    
+      ![发布成功](/images/use-dify/knowledge/create-knowledge-pipeline-12.png)
+    
+
+  
+
+  **注意：知识流水线发布后，分段结构无法进行修改。**
+  由于分段结构会影响知识库的存储方式和检索召回策略，为确保数据一致性和用户体验，当前每个知识库仅支持 **一种分段结构**。
+
+  
+
+    
+      ![发布完成](/images/use-dify/knowledge/create-knowledge-pipeline-13.png)
+    
+
+  
+  
+    成功发布后，你可以进行如下操作：
+
+    **添加文档（Go to add documents)**  
+    点击此选项可以跳转到知识库选择数据源界面，你可以直接上传文档。
+
+    **访问 API（Access API Reference)**
+    前往 API 文档页面，你可以获取知识库的 API 调用方法和说明。
+  
+
+  在 Dify Cloud（Professional、Team 套餐）及 Dify Enterprise 中，你可以 [将知识流水线发布为模板](https://enterprise-docs.dify.ai/zh/use/knowledge/knowledge-pipeline/publish-knowledge-pipeline)，供工作空间的其他成员复用。可查看 [Dify Cloud 价格](https://dify.ai/zh/pricing)，或 [联系销售](https://share-na2.hsforms.com/1O3Rajx4URXm88UzneXYpCw40s9fk) 了解 Dify Enterprise。

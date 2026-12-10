@@ -99,7 +99,7 @@ with st.form("ask", border=True):
     question = st.text_input("你的问题", placeholder="例如：电池能用多久？")
     submitted = st.form_submit_button("提问", icon=":material/search:", type="primary")
 
-st.caption("可以试试：电池能用多久 / 刷头多久换一次 / IPX7 防水能泡水吗 / 保修期是多长")
+st.caption("可以试试：FastAPI 里 Depends 是干什么的 / Dify 工作流怎么接入大模型 / Python 里 *args 和 **kwargs 有什么区别 / Dify 自托管怎么用 Docker 启动")
 
 answer_slot = st.container()
 
