@@ -38,7 +38,7 @@ jobs:
         run: python -m pip install --dry-run -r requirements.txt
 
       - name: 语法检查
-        run: python -m compileall -q api retrieval.py eval_regression.py app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_retrieval.py eval_retrieval_v5.py eval_llm_rerank.py
+        run: python -m compileall -q api retrieval.py eval_regression.py app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_retrieval.py eval_retrieval_v5.py
 
       - name: 单元测试
         run: pytest -q

@@ -34,7 +34,6 @@
 ├── rag_folder.py                     # 命令行版（支持 --ask 单次提问）
 ├── eval_retrieval.py                 # V4 检索评测：15 条问题 + 4 条负样本
 ├── eval_retrieval_v5.py              # V5 检索评测：40 正 + 10 负，支持 hybrid 模式
-├── eval_llm_rerank.py                # V5 实验：向量召回 + LLM 重排/可答性判断
 ├── hybrid_retrieval.py               # V5 可选：BM25 + 向量 RRF 融合（默认不启用）
 ├── llm_rerank.py                     # V5 可选：LLM 重排 + answerable 判断（默认不启用）
 ├── knowledge_base/                   # 知识库：放 .txt 就会被自动读入

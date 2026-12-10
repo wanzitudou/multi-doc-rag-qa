@@ -54,7 +54,7 @@ V4 的 4 条负样本太容易，掩盖了这个问题。
 ## 三、LLM rerank + 可答性判断：指标最好，但贵
 
 实现：`llm_rerank.py`（DeepSeek 对向量 top-8 重排，并输出 `answerable`）。
-脚本：`eval_llm_rerank.py`；结果：`eval_results/llm_rerank_v5_50.json`。
+脚本：~~`eval_llm_rerank.py`~~（2026-12-10 起并入 `eval_regression.py --with-rerank`，实测同样得到 100/100/100、拒答 10/10）；结果：`eval_results/llm_rerank_v5_50.json`。
 
 | 指标 | V4 纯向量 | + LLM rerank |
 |---|---|---|

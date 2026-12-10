@@ -108,10 +108,6 @@ class Settings:
             Path(path).mkdir(parents=True, exist_ok=True)
 
     @property
-    def auth_enabled(self) -> bool:
-        return bool(self.api_keys)
-
-    @property
     def api_key(self) -> str | None:
         return os.getenv(self.api_key_env)
 

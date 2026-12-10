@@ -18,11 +18,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Literal, Sequence
+from typing import Callable, Sequence
 
 import rag_core as rag
 
-Strategy = Literal["vector", "hybrid"]
 STRATEGIES: tuple[str, ...] = ("vector", "hybrid")
 
 
