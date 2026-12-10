@@ -18,6 +18,7 @@ chroma_db*/
 eval_results/*cache*.json
 # 每次回归的完整报告不入库（基线 baseline.json 要入库）
 eval_results/regression_*.json
+eval_results/answer_eval*.json
 # 后端运行产生的向量库 / sqlite / 上传文件
 data/
 

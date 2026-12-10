@@ -1,6 +1,6 @@
 # ADR 0005：评测分两层——50 条回归保留，另建分层题库
 
-- **状态**：已采纳（2026-12-10），分层题库为路线图
+- **状态**：已采纳并落地（2026-12-10）：`eval_bank.py` 141 条 + `eval_answer.py`
 - **相关代码**：`eval_retrieval_v5.py`、`eval_regression.py`、`eval_results/baseline.json`
 
 ## 背景
@@ -20,8 +20,20 @@
 "能拦住退化"和"能分辨优劣"是两种评测，混成一套会两头不讨好：
 前者要快、要稳；后者要覆盖、要答案级判断。
 
+## 落地情况（2026-12-10）
+
+- `eval_bank.py`：141 条（可答 117 / 应拒答 24，其中近邻 20、远邻 4），
+  按 `source × qtype × difficulty` 分层；`tests/test_bank.py` 强制校验**标注自洽**
+  （每条 fact 必须能在标注文档里搜到、问题不重复、拒答题不带 facts）。
+- `eval_answer.py`：检索层 + 答案层双指标，并给出**失败归因**
+  （false_refuse / retrieval_miss / ranking / generation / leak）。
+- 首次基线（阈值 0.43，top_k=5）：
+  检索 hit@1 76.1% / hit@5 94.9%；近邻负样本漏拒 17/20；误拒 0.9%；
+  答案层抽样 26 条：关键事实覆盖 100%、**引用有原文支撑 70.8%**。
+
 ## 后果
 
-- 改检索逻辑必须跑 `eval_regression.py`（有容差与 exit code）；
-- 新题库未建立前，任何"某方案更好"的结论都要标注"样本 50 条，分辨力有限"；
-- 答案级评测需要 LLM judge 或人工标注，属于有成本的投入，需单独排期。
+- 改检索逻辑必须跑 `eval_regression.py`（50 条，快、有容差、有 exit code）；
+  阶段性评估用 `eval_answer.py`（141 条，能看出失败类型）；
+- 题库仍有缺口：hard 题 18 条、multi_hop 5 条，后续按失败归因补题；
+- 答案层依赖外部 LLM（有缓存），离线环境只能跑 `--no-llm`。
