@@ -2,7 +2,7 @@
 
 - **状态**：已采纳（2026-12-09）
 - **相关代码**：`retrieval.py`、`hybrid_retrieval.py`、`api/settings.py`
-- **相关数据**：`eval_results/baseline.json`
+- **相关数据**：旧库 50 条评测（脚本与基线已随旧语料删除，数据留档于本文与 README）
 
 ## 背景
 

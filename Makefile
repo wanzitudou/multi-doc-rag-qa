@@ -11,7 +11,7 @@ help:
 	@echo "fix       自动修复能修的 lint 问题"
 	@echo "test      单元测试 + 属性测试"
 	@echo "cov       测试 + 覆盖率门禁（低于 80% 失败）"
-	@echo "eval      50 条固定回归（需向量模型，约 20 秒）"
+	@echo "eval      新库 20 条评测（需先起服务）"
 	@echo "bench     并发压测（需先在 8000 端口起服务）"
 	@echo "smoke     容器冒烟（health + 一次拒答问答 + metrics）"
 	@echo "ci        等价于 lint + cov（提交前跑这个）"
@@ -32,7 +32,7 @@ cov:
 	$(PYTEST) -q --cov --cov-report=term-missing --cov-fail-under=80
 
 eval:
-	$(PY) eval_regression.py
+	$(PY) eval_newbank.py
 
 bench:
 	$(PY) bench_api.py --mode interference --concurrency 4 --requests 24

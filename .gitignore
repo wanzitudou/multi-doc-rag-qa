@@ -31,3 +31,4 @@ Thumbs.db
 # ---- 本地工具/笔记（不属于项目代码）----
 .workbuddy/
 .pytest_cache/
+.coverage

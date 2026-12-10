@@ -38,7 +38,7 @@ jobs:
         run: python -m pip install --dry-run -r requirements.txt
 
       - name: 语法检查
-        run: python -m compileall -q api retrieval.py eval_regression.py app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_retrieval.py eval_retrieval_v5.py
+        run: python -m compileall -q api retrieval.py app.py rag_core.py rag_folder.py hybrid_retrieval.py llm_rerank.py eval_newbank.py bench_api.py
 
       - name: 静态检查（ruff，零容忍）
         run: ruff check .
@@ -47,15 +47,10 @@ jobs:
         # 覆盖率只统计 api / 内核 / 策略层；脚本与实验代码不计入
         run: pytest -q --cov --cov-report=term-missing --cov-fail-under=80
 
-      - name: 回归脚本自检（假编码器，不下载模型）
-        # 只验证"回归链路本身没坏"：两种策略都能跑、基线比对能拦住退化。
-        # 真实 50 条评测需要向量模型，放在本地手动跑（50 秒），不进 CI。
-        run: python eval_regression.py --selftest
-
-      - name: 回归脚本自检（假编码器，不下载模型）
-        # 只验证"回归链路本身没坏"：两种策略都能跑、基线比对能拦住退化。
-        # 真实 50 条评测需要向量模型，放在本地手动跑（50 秒），不进 CI。
-        run: python eval_regression.py --selftest
+      - name: 评测集自检（离线，不连服务）
+        # 验证 20 条评测集本身没写错：题不重复、期望源文件真实存在、阈值选点逻辑正确。
+        # 真实评测要起服务 + 向量模型，放在本地手动跑（eval_newbank.py，约 30 秒）。
+        run: python eval_newbank.py --selftest
 
       - name: 知识库冒烟检查（真实文档能否切出片段）
         run: python -c "import rag_core as r; c = r.load_chunks(); assert c, 'knowledge_base 为空'; print(f'{len(c)} 个片段，最长 {max(len(x.text) for x in c)} 字')"

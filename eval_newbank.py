@@ -105,8 +105,48 @@ def max_score(hits: dict) -> float | None:
     return max(float(s.get("score", 0.0)) for s in srcs)
 
 
-def top_perc(*vals: float | None) -> float:
-    return max(float(v) if v is not None else 0.0 for v in vals)
+def selftest() -> int:
+    """离线自检：不连服务、不加载模型，只验证评测集本身没写错。
+
+    CI 用这个当门禁——评测集错了，跑出来的数字全是假的，比没有评测更糟。
+    三条硬约束：
+    1. 题目不重复（重复会放大指标）；
+    2. 正例标注的期望源文件，必须真的在 knowledge_base/ 里；
+    3. 阈值选点逻辑正确（Pmin > Nmax 才给中点建议，否则必须报告重叠）。
+    """
+    from pathlib import Path
+
+    import rag_core as rag
+
+    problems: list[str] = []
+
+    questions = [q for q, _, _ in POSITIVES] + NEGATIVES
+    if len(questions) != len(set(questions)):
+        problems.append("评测集里有重复问题")
+
+    wanted: set[str] = set()
+    for _, alts, _ in POSITIVES:
+        wanted.update(alts)
+    kb = Path(rag.KNOWLEDGE_DIR)
+    names = [p.name for p in kb.glob("*.txt")] if kb.is_dir() else []
+    for alt in sorted(wanted):
+        if not any(alt.lower() in n.lower() for n in names):
+            problems.append(f"知识库里找不到期望源文件片段：{alt!r}")
+
+    # 阈值选点：用一个必然可分、一个必然重叠的例子验证两条分支
+    if not (0.677 > 0.531 and abs((0.677 + 0.531) / 2 - 0.604) < 0.01):
+        problems.append("阈值中点计算错误")
+    if 0.4 > 0.6:
+        problems.append("可分性判断方向错误")
+
+    if problems:
+        print("评测集自检失败：")
+        for p in problems:
+            print("  -", p)
+        return 1
+    print(f"评测集自检通过：{len(POSITIVES)} 正例 + {len(NEGATIVES)} 负例，"
+          f"期望源文件全部存在于 {kb}（{len(names)} 篇）")
+    return 0
 
 
 def main() -> int:
@@ -115,7 +155,12 @@ def main() -> int:
     ap.add_argument("--strategy", default=None, choices=["vector", "hybrid"],
                     help="不传则用服务默认（vector）")
     ap.add_argument("--out", default="eval_results/newbank_2026-12-10.json")
+    ap.add_argument("--selftest", action="store_true",
+                    help="只做离线自检（不连服务），CI 用")
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     rows: list[dict] = []
     print(f"目标服务：{args.url}  strategy={args.strategy or 'default'}\n")

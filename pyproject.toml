@@ -1,7 +1,7 @@
 [project]
 name = "multi-doc-rag-qa"
 version = "0.3.0"
-description = "多文档 RAG 问答：手写检索内核 + FastAPI + 50 条回归 + 属性测试"
+description = "多文档 RAG 问答：手写检索内核 + FastAPI + 20 条评测 + 属性测试"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

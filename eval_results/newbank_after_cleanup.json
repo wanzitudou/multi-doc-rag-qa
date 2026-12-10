@@ -1,0 +1,359 @@
+{
+  "generated_at": "2026-12-10",
+  "url": "http://localhost:8000",
+  "strategy": null,
+  "pos_pass": 10,
+  "neg_pass": 8,
+  "pmin": 0.6771,
+  "nmax": 0.5311,
+  "rows": [
+    {
+      "kind": "pos",
+      "n": 1,
+      "question": "FastAPI 里 Depends 是干什么的",
+      "want": "dependencies__index|dependencies",
+      "key": "依赖注入",
+      "max_score": 0.7191,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": false,
+      "ok": false,
+      "sources": [
+        "FastAPI中文文档__docs__async.txt",
+        "FastAPI中文文档__docs__tutorial__dependencies__dependencies-with-yield.txt",
+        "FastAPI中文文档__docs__fastapi-cli.txt"
+      ],
+      "answer": "哈哈，这个问题问得好！不过我得先摊个手——翻遍了我手头的参考资料，**资料中未找到**关于“Depends 是干什么的”的直接说明哦。\n\n我能找到的相关线索只有一条：参考资料提到“为 FastAPI 的依赖去使用这些装饰器。FastAPI 会在内部为你处理好。”[2] —— 这句话虽然提到了“依赖”，但并没有具体解释 `Depends` 这个工具本身的作用和用法。\n\n所以老实说，凭这些资料我没法给你讲清楚 `Depends` 到底干嘛的，更不能瞎编参数或功能来糊弄你 😄。建议你直接去 FastAPI 官方文档的依赖（Dependencies）章节翻一翻，那里才是正经答案的产地～",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 2,
+      "question": "Python 里 *args 和 **kwargs 有什么区别",
+      "want": "第04章-更多控制流工具|04章",
+      "key": "位置参数",
+      "max_score": 0.6803,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__tutorial__path-params-numeric-validations.txt",
+        "Python官方教程__第04章-更多控制流工具.txt",
+        "FastAPI中文文档__docs__async.txt"
+      ],
+      "answer": "哈哈，这个问题问得好！不过我得先坦白一件事——翻遍手头的参考资料，**关于 `*args` 和 `**kwargs` 的区别，资料里并没有直接给出完整答案** 😅。我只能就资料里确实提到的部分跟你聊聊：\n\n**关于 `**kwargs`（关键字参数）这块，资料里是有料的：**\n\n- 在函数第一个参数位置传入 `*`，Python 本身不对它做任何事，但它会告诉 Python：之后的所有参数都应该作为关键字参数（键值对）来调用，也就是 `kwargs`——即使它们没有默认值 [1][4]。\n- 关键字参数可以用 `kwarg=value` 的形式来调用函数，比如 `parrot(voltage, state='a stiff', action='voom', type='Norwegian Blue')` 这种写法 [2]。\n\n**至于 `*args`（位置参数打包）……** 很遗憾，参考资",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 3,
+      "question": "FastAPI 怎么用 BackgroundTasks 做后台任务",
+      "want": "background-tasks",
+      "key": "后台任务",
+      "max_score": 0.7587,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__tutorial__background-tasks.txt",
+        "FastAPI中文文档__docs__tutorial__background-tasks.txt",
+        "FastAPI中文文档__docs__tutorial__background-tasks.txt"
+      ],
+      "answer": "嘿！想给 FastAPI 加个\"甩手掌柜\"式的后台任务？没问题，这事儿特别简单，让我给你捋一捋～\n\n**第一步：导入并声明参数**\n你需要在 *路径操作函数* 里声明一个 `BackgroundTasks` 类型的参数，FastAPI 会自动帮你创建这个对象并传进来 [3][4]。\n\n**第二步：把任务函数塞进去**\n在路径操作函数里，用 `.add_task()` 方法把任务函数传到后台任务对象中就行 [1]。当然，你得先创建好那个要作为后台任务运行的函数 [4]。\n\n**第三步：剩下的交给 FastAPI**\nFastAPI 会为你处理其余部分，就像直接使用 `Request` 对象一样省心 [2]。\n\n**小提醒**\n- 如果你只是想跑个后台任务（比如发邮件通知），用 `BackgroundTasks` 就够了 [3]。\n- 虽然也能单独用 `BackgroundTask`（注意没有",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 4,
+      "question": "Python 怎么用 venv 创建虚拟环境",
+      "want": "第12章-虚拟环境和包|12章",
+      "key": "venv",
+      "max_score": 0.8166,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "Python官方教程__第12章-虚拟环境和包.txt",
+        "Python官方教程__第12章-虚拟环境和包.txt",
+        "Python官方教程__第12章-虚拟环境和包.txt"
+      ],
+      "answer": "哈喽！想给 Python 项目搞个\"独立小房间\"？用 `venv` 就能搞定，超简单的！😄\n\n**第一步：确定放哪儿**\n先想好虚拟环境要放在哪个目录，然后运行：\n\n```\npython -m venv tutorial-env\n```\n\n就是把 `venv` 模块当脚本跑，后面跟目录路径就行 [2]。\n\n**它会帮你干啥？**\n如果目录不存在，它会创建出来，并在里面放上 Python 解释器的副本和各种支持文件 [3]。\n\n**小贴士：目录名怎么起？**\n常用位置是 `.venv`——这个名字能让目录在终端里保持隐藏，省得你还要额外解释这个\"普通名字\"，还能防止跟某些工具支持的 `.env` 环境变量定义文件撞车 [3]。\n\n**版本小知识**\n`venv` 安装的是你运行命令所用的那个 Python 版本（即 `--version` 报告的版本）。比如用 `python3.12` 执行",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 5,
+      "question": "FastAPI 里查询参数和路径参数有什么区别",
+      "want": "query-params|path-params",
+      "key": "查询参数",
+      "max_score": 0.8112,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__tutorial__query-params.txt",
+        "FastAPI中文文档__docs__tutorial__query-params.txt",
+        "FastAPI中文文档__docs__tutorial__body.txt"
+      ],
+      "answer": "哈喽！这个问题问得好，咱们来轻松拆解一下 FastAPI 里查询参数和路径参数的“分工”～\n\n简单说，FastAPI 能自动识别你声明的参数到底该从哪儿取数据：**路径参数从 URL 路径里拿，查询参数从 URL 的查询串里拿**。而且声明顺序完全不重要，它自己会分辨 [1][2]。\n\n举个例子更直观：在教程示例里，`item_id` 被识别为路径参数，而 `q` 不是路径参数，是查询参数 [2]。而且 `q` 还是可选的，默认值是 `None` [2]——这就是查询参数常见的“可选”风格。\n\n另外，FastAPI 还能同时处理路径参数和请求体：匹配路径参数的函数参数从路径中获取，声明为 Pydantic 模型的参数从请求体中获取 [3]。更厉害的是，请求体、路径、查询参数可以一起声明，FastAPI 会分别识别它们，并从正确的位置获取数据 [5]。\n\n所以总结一句：**路径参数是 URL",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 6,
+      "question": "FastAPI 怎么用 OAuth2 做登录认证",
+      "want": "simple-oauth2|oauth2",
+      "key": "OAuth2",
+      "max_score": 0.8194,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__advanced__security__oauth2-scopes.txt",
+        "Dify中文文档__develop-plugin__dev-guides-and-walkthroughs__trigger-plugin.txt",
+        "FastAPI中文文档__docs__tutorial__security__oauth2-jwt.txt"
+      ],
+      "answer": "哈喽！关于 FastAPI 用 OAuth2 做登录认证，资料里能确认的是这些——\n\nFastAPI 可以直接使用 OAuth2 作用域（Scopes），而且是无缝集成的，能帮你按 OAuth2 标准搭建更精细的权限系统，并集成进 OpenAPI 应用和 API 文档里 [4]。另外，通过 OAuth2 和 JWT 等标准，你可以搭建一个安全的 FastAPI 应用 [3]。\n\n不过要提醒一句：资料里也说了，这部分内容相对进阶，刚开始可以先跳过；而且你不一定非要用 OAuth2 作用域，也可以用你自己的方式处理认证与授权 [1]。\n\n至于具体“怎么一步步写登录认证代码”，资料里没有给出完整步骤，所以这块资料中未找到，我就不瞎编啦～ 建议先按 [3][4] 的方向去啃用户指南里的 OAuth2 + JWT 部分。",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 7,
+      "question": "Dify 工作流怎么接入大模型",
+      "want": "build__agent|orchestrate-node|nodes__llm",
+      "key": "模型",
+      "max_score": 0.6771,
+      "refused": false,
+      "hit_topic": false,
+      "has_key": true,
+      "ok": false,
+      "sources": [
+        "Dify中文文档__self-host__use-dify__workspace__channels__slack.txt",
+        "Dify中文文档__learn__tutorials__workflow-101__lesson-01.txt",
+        "Dify中文文档__cloud__use-dify__publish__webapp__workflow-webapp.txt"
+      ],
+      "answer": "关于“Dify 工作流怎么接入大模型”，翻遍手头的参考资料，**资料中未找到**直接说明接入大模型的具体步骤或配置方法。\n\n不过资料里倒是有一些和工作流相关的“周边情报”，可以顺带聊聊：\n\n- 想上手工作流，可以先注册 Dify 账号，然后去探索页面看那些标记为“工作流”的应用模板 [2]。\n- 工作流发布后，Dify 会自动生成一个网页界面，帮你收集输入参数、跑完整工作流逻辑，还自带保存、复制和管理结果的功能 [3][4]。\n- 如果涉及 Slack 渠道，可以在工作流的人工介入节点里开启调试模式、选择 Slack 来测试运行 [1]。\n\n至于“接入大模型”这关键一步——资料里真没写，咱就不瞎编啦。建议去 Dify 官方文档的模型配置相关章节再翻翻～",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 8,
+      "question": "Dify 自托管怎么用 Docker 启动",
+      "want": "quick-start__docker-compose|docker-compose",
+      "key": "docker",
+      "max_score": 0.7416,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__home.txt",
+        "Dify中文文档__self-host__deploy__overview.txt",
+        "Dify中文文档__self-host__deploy__quick-start__docker-compose.txt"
+      ],
+      "answer": "Dify 自托管用 Docker 启动，简单说就是“只要能跑 Docker，就能跑 Dify” [2]！来，三步走起～\n\n**第一步：准备部署方式**\n推荐使用 Docker Compose 来部署，几分钟就能完成 [1][2]。笔记本、内网服务器、云端虚拟机都行，不挑机器 [2]。\n\n**第二步：启动并检查服务**\n启动后可以用 `docker compose ps --all` 看看状态：持续运行的服务应该显示 `Up` 或 `healthy`，而 `init_permissions` 应该显示 `Exited (0)` [3]。看到这些就说明服务跑起来了，然后打开 Dify 就能试用依赖自定义设置的功能啦 [3]。\n\n**第三步（可选）：如果你用宝塔面板**\n也可以在面板里安装 `Docker Compose` 服务，然后在 `One-Click Install` 里找到 `Dify",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 9,
+      "question": "Dify 知识库 API 怎么用",
+      "want": "knowledge-base",
+      "key": "知识库",
+      "max_score": 0.7646,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__self-host__use-dify__knowledge__connect-external-knowledge-base.txt",
+        "Dify中文文档__cloud__use-dify__knowledge__connect-external-knowledge-base.txt",
+        "Dify中文文档__learn__tutorials__workflow-101__lesson-08.txt"
+      ],
+      "answer": "想用 Dify 知识库 API？别急，先把“三步走”口诀背下来：**建检索 API → 在 Dify 注册 API 端点 → 创建外部知识库连接知识源** [1][2]。具体操作上，去 **知识库** 页面点 **连接外部知识库**，就能在 Dify 里创建一个和外部系统关联的知识库 [5]。另外，API 的调用方法和说明可以到 **API 文档页面** 获取 [4]。至于更细的接口参数、鉴权方式、价格套餐之类——资料里没找到，我就不瞎编啦 😄",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 10,
+      "question": "Python 里 try/except 怎么捕获异常",
+      "want": "第08章-错误和异常|08章",
+      "key": "异常",
+      "max_score": 0.8122,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__tutorial__dependencies__dependencies-with-yield.txt",
+        "Python官方教程__第08章-错误和异常.txt",
+        "FastAPI中文文档__docs__tutorial__dependencies__dependencies-with-yield.txt"
+      ],
+      "answer": "嘿！想学 try/except 抓异常？来，咱们用最轻松的方式聊聊这个“异常捕手”的用法～\n\n**基本套路：try 里干活，except 里兜底**\n\nPython 的玩法是这样的：`try` 子句里放你想执行的代码，如果一切顺利没触发异常，那 `except` 子句就直接跳过，`try` 语句执行完毕 [4]。但要是 `try` 里真的出事了，就会跳过该子句剩下的部分，然后看异常类型跟 `except` 后面指定的是不是匹配——匹配的话就执行 `except` 子句，接着跳到 try/except 代码块之后继续跑 [4]。\n\n**异常不匹配怎么办？往上抛！**\n\n如果发生的异常跟 `except` 里指定的对不上，它会被传递到外层的 `try` 语句中；要是外层也没找到处理器，那它就是个“未处理异常”，程序会停下并甩出一条错误消息 [2]。所以啊，except 不是万能的，得对准类型才",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 11,
+      "question": "Python 列表推导式怎么写",
+      "want": "第05章-数据结构|05章",
+      "key": "列表推导",
+      "max_score": 0.7589,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "Python官方教程__第05章-数据结构.txt",
+        "Python官方教程__第05章-数据结构.txt",
+        "Python官方教程__第05章-数据结构.txt"
+      ],
+      "answer": "嘿！想学列表推导式？这可是Python里又酷又实用的“一行流”神器！来，我给你掰扯掰扯～\n\n**基本写法**：方括号里放一个表达式，后面跟 `for` 子句，还能再加零个或多个 `for` 或 `if` 子句。结果就是根据这些条件算出来的一个新列表 [1]。\n\n**举个栗子**：把两个列表里不相等的元素组合起来，就是这么简洁易读 [1]。\n\n**还能玩出花**：表达式可以很复杂，甚至能嵌套函数。比如把圆周率 `pi` 分别保留1到5位小数，变成字符串列表：`['3.1', '3.14', '3.142', '3.1416', '3.14159']` [2]。\n\n**进阶版**：初始表达式甚至可以是另一个列表推导式，也就是“嵌套的列表推导式” [3][4]。\n\n**还有个骚操作**：用 `[*element for element in x]` 可以把多个可迭代对象“拍平”拼成一个新列表，比",
+      "error": null
+    },
+    {
+      "kind": "pos",
+      "n": 12,
+      "question": "FastAPI 怎么返回自定义响应状态码",
+      "want": "response-status-code|additional-status-codes",
+      "key": "",
+      "max_score": 0.7951,
+      "refused": false,
+      "hit_topic": true,
+      "has_key": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__advanced__additional-status-codes.txt",
+        "FastAPI中文文档__docs__tutorial__response-status-code.txt",
+        "FastAPI中文文档__docs__advanced__custom-response.txt"
+      ],
+      "answer": "哈喽！关于 FastAPI 返回自定义响应状态码这事儿，我帮你翻了翻手头的资料，来给你唠唠～\n\n首先呢，FastAPI 默认是用 `JSONResponse` 来返回响应的，会把你在路径操作里的返回内容塞进这个 `JSONResponse` 里 [1][3]。而且它很聪明，会自动使用默认状态码，或者使用你在路径操作中设置的状态码 [4]。\n\n至于具体怎么设置自定义状态码，资料里提到了“额外的状态码”这个主题 [1][4]，但……具体操作步骤和代码示例，资料里没找到详细内容，我就不瞎编啦～ 😅\n\n另外补充一点相关的：FastAPI 还能识别并生成表明无响应体的 OpenAPI 文档 [2]；如果你想重载默认的 JSON 响应，也可以像“直接返回响应”那样直接返回 `Response` [5]。\n\n所以总结一下：资料确认了 FastAPI 支持自定义状态码、会自动采用你设置的状态码 [4]，但",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 1,
+      "question": "今天天气怎么样",
+      "max_score": 0.461,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__cloud__use-dify__nodes__question-classifier.txt",
+        "Dify中文文档__self-host__use-dify__nodes__question-classifier.txt",
+        "Dify中文文档__self-host__use-dify__workspace__api-extension__api-extension.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 2,
+      "question": "589020 今天涨了多少",
+      "max_score": 0.4803,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "Python官方教程__第03章-Python的非正式介绍.txt",
+        "Dify中文文档__cloud__use-dify__workspace__api-extension__moderation-api-extension.txt",
+        "Dify中文文档__self-host__use-dify__workspace__api-extension__moderation-api-extension.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 3,
+      "question": "明天深圳招聘会几点开始",
+      "max_score": 0.5311,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__self-host__use-dify__monitor__integrations__integrate-langsmith.txt",
+        "Dify中文文档__cloud__use-dify__monitor__integrations__integrate-langsmith.txt",
+        "Dify中文文档__cloud__use-dify__monitor__integrations__integrate-langfuse.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 4,
+      "question": "红烧肉怎么做",
+      "max_score": 0.4502,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__learn__tutorials__workflow-101__lesson-04.txt",
+        "Dify中文文档__learn__tutorials__workflow-101__lesson-03.txt",
+        "Dify中文文档__learn__tutorials__workflow-101__lesson-01.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 5,
+      "question": "北京到上海的高铁要多久",
+      "max_score": 0.4481,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__self-host__use-dify__nodes__trigger__schedule-trigger.txt",
+        "Dify中文文档__cloud__use-dify__nodes__trigger__schedule-trigger.txt",
+        "Dify中文文档__self-host__use-dify__build__new-agent__build.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 6,
+      "question": "感冒了吃什么药好",
+      "max_score": 0.3781,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__index.txt",
+        "Dify中文文档__self-host__deploy__overview.txt",
+        "Dify中文文档__cli__run-apps.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 7,
+      "question": "比特币现在多少钱",
+      "max_score": 0.4982,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "Dify中文文档__develop-plugin__features-and-specs__plugin-types__model-designing-rules.txt",
+        "Python官方教程__第15章-浮点数算术.txt",
+        "Dify中文文档__develop-plugin__dev-guides-and-walkthroughs__creating-new-model-provider.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    },
+    {
+      "kind": "neg",
+      "n": 8,
+      "question": "最近有什么好看的电影",
+      "max_score": 0.304,
+      "refused": true,
+      "ok": true,
+      "sources": [
+        "FastAPI中文文档__docs__async.txt",
+        "FastAPI中文文档__docs__index.txt",
+        "Python官方教程__第15章-浮点数算术.txt"
+      ],
+      "answer": "哎呀，我翻遍了手册也没找到这个问题的答案，要不您换个问法试试？",
+      "error": null
+    }
+  ]
+}
