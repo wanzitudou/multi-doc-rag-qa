@@ -48,7 +48,7 @@
 │   ├── ingest.py                      #   解析（txt/md/pdf）→ 切块 → 编码 → 增量入库
 │   ├── registry.py                    #   SQLite：文档登记表 + 问答历史
 │   └── runtime.py                     #   编码器 + 向量库 + 内存索引 的组合体
-├── tests/                            # 137 个测试（单元 + 属性 + API，不装 torch 也能跑）
+├── tests/                            # 131 个测试（单元 + 属性 + API，不装 torch 也能跑）
 │   └── api/                           #   TestClient + 真 Chroma + 假编码器
 ├── eval_results/                      # 评测结果 JSON（*cache*.json 不入库）
 ├── requirements.txt                  # 完整依赖（含 sentence-transformers / torch）
