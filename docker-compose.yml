@@ -21,7 +21,7 @@ services:
       DATA_DIR: /app/data
       KNOWLEDGE_DIR: /app/knowledge_base
       CHROMA_DIR: /app/data/chroma
-      MIN_SCORE: ${MIN_SCORE:-0.43}
+      MIN_SCORE: ${MIN_SCORE:-0.60}
       # 模型已预热在镜像里，运行期不联网（否则启动要校验 huggingface 附属文件，慢且不稳）
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
       # 单线程编码：不是为了更快（实测无差异），而是避免并发时 12 线程 × N 请求互相抢核
@@ -37,6 +37,12 @@ services:
       # 知识库改为挂载宿主目录（只读）：换文档后重启即生效，不必重建镜像。
       # 首次启动会把 knowledge_base/ 里所有文档增量入库；删掉的旧文档需清空索引才会消失。
       - ./knowledge_base:/app/knowledge_base:ro
+      # 共享检索内核也挂进来：改 rag_core/retrieval 后重启即生效，不必重建 3.2GB 镜像
+      # （国内拉 PyPI 重建一次要十几分钟，实测卡在依赖层）
+      - ./rag_core.py:/app/rag_core.py:ro
+      - ./retrieval.py:/app/retrieval.py:ro
+      - ./hybrid_retrieval.py:/app/hybrid_retrieval.py:ro
+      - ./llm_rerank.py:/app/llm_rerank.py:ro
       # **不要**再挂一个卷到 /root/.cache/huggingface —— 镜像里已经把模型预热在那，
       # 挂一个空卷上去会把预热的模型盖掉，启动时会重新下 95MB，等于白预热。
     restart: unless-stopped
@@ -66,9 +72,16 @@ services:
       OMP_NUM_THREADS: "1"
       TOKENIZERS_PARALLELISM: "false"
       KNOWLEDGE_DIR: /app/knowledge_base
+      MIN_SCORE: ${MIN_SCORE:-0.60}
     volumes:
       - ./app.py:/app/app.py:ro
       - ./knowledge_base:/app/knowledge_base:ro
+      - ./rag_core.py:/app/rag_core.py:ro
+      - ./retrieval.py:/app/retrieval.py:ro
+      - ./hybrid_retrieval.py:/app/hybrid_retrieval.py:ro
+      - ./llm_rerank.py:/app/llm_rerank.py:ro
+      # 索引缓存：编码一次落盘，之后冷启动 mmap 载入（612s → 亚秒级）
+      - index-cache:/app/data/index_cache
     working_dir: /app
     command:
       - streamlit
@@ -89,3 +102,4 @@ services:
 
 volumes:
   chroma-data:
+  index-cache:

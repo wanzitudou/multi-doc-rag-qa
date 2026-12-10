@@ -11,6 +11,7 @@ import os
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 # 必须在 import sentence_transformers 之前设置，否则镜像不生效
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
@@ -27,13 +28,16 @@ CHUNK_OVERLAP = 40                            # 重叠窗口上限（实际 12~4
 PACK_UNTIL = 90                               # 当前片段不足这么多字时才允许并入下一块
 MIN_CHUNK_LEN = 30                            # 过短的片段直接丢弃
 DEFAULT_TOP_K = 5
-# 0.43 是用 eval_refusal_roc.py 在 50 条上扫出来的（2026-12-10，AUC 0.88）：
-#   0.40 → 误拒 0%、漏拒 80%、准确率 84%
-#   0.43 → 误拒 0%、漏拒 60%、准确率 88%
-#   0.4377（贴着最短正样本）→ 误拒 0%、漏拒 50%、准确率 90%，但再往上一点点就误拒
-# 取 0.43 而不是贴着边界的 0.4377：留一点余量，避免依赖/模型微调后突然误拒正常问题。
-# 分数本身分不太开两类，要更严的拒答得靠可答性判断（见 ADR 0002）。
-DEFAULT_MIN_SCORE = 0.43
+# 2026-12-10 换库（448 篇官方文档 / 17198 片段）后重新标定：
+#   新库 20 条评测（12 正例 + 8 负例）实测 Pmin=0.677、Nmax=0.531，两类首次不再重叠。
+#   取中间值 0.60：正例全部高于它（最低 0.677，余量 0.077），负例全部低于它（最高 0.531，余量 0.069）。
+# 旧值 0.43 是按 4 文档小库（78 片段）扫出来的，换库后 8 条负例有 6 条漏拒——库越大，
+# 随机片段撞上 0.43~0.5 的噪声概率越高，阈值必须随库重标，不能沿用。
+# 样本仅 20 条，若后续评测集扩大应重跑 ROC 再定（见 ADR 0002）。
+DEFAULT_MIN_SCORE = 0.60
+# 索引缓存目录：编码结果只取决于「文件+切块参数+模型」，没理由每次启动重算。
+# 448 篇 → 17198 片段，单线程编码 612s；缓存命中后 mmap 载入 <0.1s。
+INDEX_CACHE_DIR = os.getenv("INDEX_CACHE_DIR", os.path.join("data", "index_cache"))
 
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
 # 实测（2026-12-07）：同一句回答，deepseek-chat 是 57 token / ≈0.67s，
@@ -240,8 +244,80 @@ def build_index(chunks: Sequence[Chunk], model) -> Index:
 
 def build_index_from_folder(model, folder: str = KNOWLEDGE_DIR,
                             size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP,
-                            pack_until: int = PACK_UNTIL) -> Index:
-    return build_index(load_chunks(folder, size, overlap, pack_until), model)
+                            pack_until: int = PACK_UNTIL,
+                            use_cache: bool = True) -> Index:
+    """切块 + 编码，带**落盘缓存**。
+
+    为什么需要：448 篇文档切成 17198 个片段，单线程编码要 612 秒（实测）。
+    而这段结果只取决于「文件内容 + 切块参数 + 模型」，与进程无关——
+    每次启动都重算一遍是纯浪费。
+
+    缓存键 = 知识库指纹 + 三个切块参数 + 模型名，任何一项变化都自然失效。
+    命中时用 mmap 载入 .npy（不整读进内存），17198×512 的矩阵实测 <0.1s。
+    """
+    chunks = load_chunks(folder, size, overlap, pack_until)
+    if not use_cache or not chunks:
+        return build_index(chunks, model)
+
+    key = _index_cache_key(folder, size, overlap, pack_until)
+    cache_dir = Path(INDEX_CACHE_DIR)
+    emb_path = cache_dir / f"{key}.npy"
+    chunk_path = cache_dir / f"{key}.json"
+
+    cached = _load_cached_index(model, emb_path, chunk_path, len(chunks))
+    if cached is not None:
+        return cached
+
+    index = build_index(chunks, model)
+    _save_cached_index(index, cache_dir, key)
+    return index
+
+
+def _index_cache_key(folder: str, size: int, overlap: int, pack_until: int) -> str:
+    import hashlib
+
+    raw = f"{knowledge_fingerprint(folder)}|{size}|{overlap}|{pack_until}|{EMBED_MODEL}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _load_cached_index(model, emb_path: Path, chunk_path: Path, expect: int) -> Index | None:
+    """缓存坏了就当没有：读失败、形状不符、片段数不符，一律安静回退到重算。"""
+    import json
+
+    import numpy as np
+
+    if not (emb_path.exists() and chunk_path.exists()):
+        return None
+    try:
+        embeddings = np.load(emb_path, mmap_mode="r")
+        meta = json.loads(chunk_path.read_text(encoding="utf-8"))
+        if len(meta) != expect or embeddings.shape[0] != expect:
+            return None
+        chunks = [Chunk(text=m["text"], source=m["source"], index=int(m["index"])) for m in meta]
+        return Index(model=model, chunks=chunks, embeddings=embeddings)
+    except Exception:                                  # 损坏/半写入/编码不符
+        return None
+
+
+def _save_cached_index(index: Index, cache_dir: Path, key: str) -> None:
+    """先写临时文件再原子替换，避免并发进程读到写了一半的缓存。"""
+    import json
+    import tempfile
+
+    import numpy as np
+
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=cache_dir, suffix=".npy", delete=False) as fh:
+            np.save(fh, np.asarray(index.embeddings, dtype=np.float32))
+            tmp_emb = Path(fh.name)
+        meta = [{"text": c.text, "source": c.source, "index": c.index} for c in index.chunks]
+        tmp_meta = cache_dir / f".{key}.json.tmp"
+        tmp_meta.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+        tmp_emb.replace(cache_dir / f"{key}.npy")
+        tmp_meta.replace(cache_dir / f"{key}.json")
+    except Exception:                                  # 只读目录/磁盘满：缓存是优化，不该让主流程失败
+        pass
 
 
 # ---------------- 3. 检索 ----------------

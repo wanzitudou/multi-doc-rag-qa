@@ -61,7 +61,8 @@ with st.sidebar:
     st.subheader("检索设置")
     top_k = st.slider("召回片段数", 1, 10, rag.DEFAULT_TOP_K,
                       help="送给大模型参考的片段数量，越多越不容易漏，但上下文更长。")
-    min_score = st.slider("相似度阈值", 0.0, 1.0, rag.DEFAULT_MIN_SCORE, 0.01,
+    min_score = st.slider("相似度阈值", 0.0, 1.0,
+                          float(os.getenv("MIN_SCORE", rag.DEFAULT_MIN_SCORE)), 0.01,
                           help="最高相似度低于该值时直接拒答，避免把无关内容喂给模型。")
     strategy = st.selectbox(
         "检索策略",
@@ -96,7 +97,7 @@ with st.sidebar:
         st.warning("未检测到 DEEPSEEK_API_KEY，将无法生成回答。", icon=":material/key_off:")
 
 with st.form("ask", border=True):
-    question = st.text_input("你的问题", placeholder="例如：电池能用多久？")
+    question = st.text_input("你的问题", placeholder="例如：FastAPI 里 Depends 是干什么的？")
     submitted = st.form_submit_button("提问", icon=":material/search:", type="primary")
 
 st.caption("可以试试：FastAPI 里 Depends 是干什么的 / Dify 工作流怎么接入大模型 / Python 里 *args 和 **kwargs 有什么区别 / Dify 自托管怎么用 Docker 启动")
