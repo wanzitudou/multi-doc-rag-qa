@@ -57,10 +57,19 @@ class BM25Index:
 
 
 def build_bm25(chunks: list[rag.Chunk]) -> BM25Index:
-    """建 BM25 索引。空语料直接返回空索引（BM25Okapi 对空语料会除零）。"""
+    """建 BM25 索引。
+
+    两个必须短路的边界（属性测试发现的）：
+    - 空语料：BM25Okapi 会除零；
+    - **非空但全部分不出词**（例如一份全是标点/表情的文档）：nd 为空，同样除零。
+      这不是理论情况——用户真传一个符号表过来，hybrid 就会 500。
+    两种情况都返回 `bm25=None`，`search_hybrid` 会退化成纯向量排序（拒答规则不变）。
+    """
     if not chunks:
         return BM25Index(chunks=[], bm25=None, tokens=[])
     tokens = [tokenize(c.text) for c in chunks]
+    if not any(tokens):
+        return BM25Index(chunks=chunks, bm25=None, tokens=tokens)
     return BM25Index(chunks=chunks, bm25=BM25Okapi(tokens), tokens=tokens)
 
 
@@ -89,23 +98,33 @@ def search_hybrid(
 
     `min_score` 仍然作用在"最高余弦分"上；RRF 分数只用于排序。
     """
-    if not index.chunks or bm25_index.bm25 is None:
+    if not index.chunks:
         return [], True
 
     vector_hits = _vector_ranked(question, index, candidates)
+    if not vector_hits:
+        return [], True
+
+    # BM25 不可用（没有可用的词）时退化成纯向量排序：RRF 只剩向量那一路，
+    # 顺序与 `rag.search` 一致，拒答也仍然看向量 top-1 —— 策略切换不该改变边界行为。
+    bm25_available = bm25_index.bm25 is not None and len(bm25_index.chunks) == len(index.chunks)
     # 用 (文件名, 片段序号) 做身份键，而不是 id(chunk)：
     # id() 只在"同一个对象"下成立，索引重建（reload）后片段对象会换新，
     # 旧 BM25 索引里的 id 就对不上了 —— 那会静默丢召回，比报错更难查。
     cosine_by_key = {_chunk_key(h.chunk): h.score for h in vector_hits}
 
-    query_tokens = tokenize(question)
-    bm25_scores = bm25_index.bm25.get_scores(query_tokens)
-    bm25_order = sorted(
-        range(len(bm25_scores)), key=lambda i: bm25_scores[i], reverse=True
-    )[:candidates]
-    bm25_by_key = {
-        _chunk_key(bm25_index.chunks[i]): float(bm25_scores[i]) for i in bm25_order
-    }
+    bm25_order: list[int] = []
+    bm25_scores: list[float] = []
+    bm25_by_key: dict[tuple[str, int], float] = {}
+    if bm25_available:
+        query_tokens = tokenize(question)
+        bm25_scores = list(bm25_index.bm25.get_scores(query_tokens))
+        bm25_order = sorted(
+            range(len(bm25_scores)), key=lambda i: bm25_scores[i], reverse=True
+        )[:candidates]
+        bm25_by_key = {
+            _chunk_key(bm25_index.chunks[i]): float(bm25_scores[i]) for i in bm25_order
+        }
 
     rrf: dict[tuple[str, int], float] = {}
     for rank, hit in enumerate(vector_hits, start=1):

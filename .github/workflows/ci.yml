@@ -28,7 +28,7 @@ jobs:
         # 这样 CI 1~2 分钟能跑完，且版本与本地完全一致。
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-core.txt -r requirements-api.txt pytest
+          pip install -r requirements-core.txt -r requirements-api.txt pytest hypothesis hypothesis
 
       - name: 依赖文件自检（requirements 能否被解析）
         # 只在 3.11 上跑一次：这一步要解析 sentence-transformers → torch 的整棵依赖树，
