@@ -46,6 +46,7 @@ class Metrics:
         self._ask_total = 0
         self._ask_refused = 0
         self._ask_rewritten = 0
+        self._ask_cached = 0
         self._by_strategy: dict[str, int] = {}
 
     # ---------------- 写 ----------------
@@ -53,11 +54,13 @@ class Metrics:
         with self._lock:
             self._records.append(_Record(time.time(), path, status, elapsed_ms))
 
-    def record_ask(self, strategy: str, refused: bool, rewritten: bool) -> None:
+    def record_ask(self, strategy: str, refused: bool, rewritten: bool,
+                   cached: bool = False) -> None:
         with self._lock:
             self._ask_total += 1
             self._ask_refused += int(refused)
             self._ask_rewritten += int(rewritten)
+            self._ask_cached += int(cached)
             self._by_strategy[strategy] = self._by_strategy.get(strategy, 0) + 1
 
     # ---------------- 读 ----------------
@@ -66,7 +69,7 @@ class Metrics:
         with self._lock:
             records = [r for r in self._records if now - r.at <= window_seconds]
             ask_total, ask_refused = self._ask_total, self._ask_refused
-            ask_rewritten = self._ask_rewritten
+            ask_rewritten, ask_cached = self._ask_rewritten, self._ask_cached
             by_strategy = dict(self._by_strategy)
 
         # 顶层分位数只统计 /ask：/health 是 1ms 级的探针，混进来会把 p95 稀释成"看起来很快"，
@@ -103,6 +106,7 @@ class Metrics:
                 "refused": ask_refused,
                 "refusal_rate": round(ask_refused / ask_total, 3) if ask_total else 0.0,
                 "rewritten": ask_rewritten,
+                "served_from_cache": ask_cached,
                 "by_strategy": by_strategy,
             },
             "errors": {"4xx": errors_4xx, "5xx": errors_5xx},

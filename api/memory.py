@@ -31,6 +31,64 @@ PROMPT = """把用户的最新问题改写成可以独立检索的完整问题�
 
 RESTRICTED = ("改写", "问题：", "答案：", "输出")
 
+# 指代词/省略词：只有出现这些，才值得花一次大模型调用去补全。
+# 实测（2026-12-10）：改写一次要 0.4~1.0 秒，而"电池能用多久"这种自足问题根本不需要改写。
+# 现在大多数问题会被直接跳过，只有追问才付费。
+REFERENTIAL = (
+    "它", "它们", "这个", "那个", "这款", "那款", "这货", "那货",
+    "上面", "刚才", "前面", "那", "这", "该", "其",
+)
+MIN_LEN_DEFAULT = 4      # 只有极短的追问（"多久？""多少钱？"）才需要补全
+
+
+def needs_rewrite(question: str, history: Sequence[dict]) -> bool:
+    """要不要花一次 LLM 调用去改写。
+
+    实测（2026-12-10）：改写是一次 0.4~1.0 秒的大模型调用，不能见问题就改。
+    只有下面两种情况才值得：
+    1. 句子里有指代词（它 / 这个 / 那款 / 上面…）—— 不看上下文就没法检索；
+    2. 极短（≤4 字，如"多久？""多少钱？"）—— 省略了主语。
+    其余情况都是自足问题，直接原样检索；这也让"同一个问题问两次"能命中答案缓存
+    （否则每次改写结果可能不同，缓存永远不命中）。
+    """
+    if not history:
+        return False
+    text = question.strip()
+    if not text:
+        return False
+    if any(word in text for word in REFERENTIAL):
+        return True
+    return len(text) <= MIN_LEN_DEFAULT
+
+# 指代词/省略词：只有出现这些，才值得花一次大模型调用去补全。
+# 实测（2026-12-10）：改写一次要 0.4~1.0 秒，而"电池能用多久"这种自足问题根本不需要改写。
+# 现在大多数问题会被直接跳过，只有追问才付费。
+REFERENTIAL = (
+    "它", "它们", "这个", "那个", "这款", "那款", "这货", "那货",
+    "上面", "刚才", "前面", "那", "这", "该", "其",
+)
+MIN_LEN_DEFAULT = 4      # 只有极短的追问（"多久？""多少钱？"）才需要补全
+
+
+def needs_rewrite(question: str, history: Sequence[dict]) -> bool:
+    """要不要花一次 LLM 调用去改写。
+
+    实测（2026-12-10）：改写是一次 0.4~1.0 秒的大模型调用，不能见问题就改。
+    只有下面两种情况才值得：
+    1. 句子里有指代词（它 / 这个 / 那款 / 上面…）—— 不看上下文就没法检索；
+    2. 极短（≤4 字，如"多久？""多少钱？"）—— 省略了主语。
+    其余情况都是自足问题，直接原样检索；这也让"同一个问题问两次"能命中答案缓存
+    （否则每次改写结果可能不同，缓存永远不命中）。
+    """
+    if not history:
+        return False
+    text = question.strip()
+    if not text:
+        return False
+    if any(word in text for word in REFERENTIAL):
+        return True
+    return len(text) <= MIN_LEN_DEFAULT
+
 
 @dataclass(frozen=True)
 class RewriteResult:

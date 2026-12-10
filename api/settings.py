@@ -80,6 +80,16 @@ class Settings:
     # 限流只作用于"会花钱/会写盘"的接口；/health、/metrics 永远开放（给探针与监控用）
     rate_limited_paths: tuple[str, ...] = ("/ask", "/upload")
 
+    # ---- 编码缓存（第四阶段后追加的性能项）----
+    # 只缓存"单条 query"的向量：同一句话重复提问时省掉一次 17.8ms 的编码
+    embed_cache_size: int = field(default_factory=lambda: _env_int("EMBED_CACHE_SIZE", 512))
+    # 整段回答缓存：同问题 + 同策略 + 同知识库版本直接回放（键里带版本，上传后自动失效）
+    answer_cache_enabled: bool = field(
+        default_factory=lambda: os.getenv("ANSWER_CACHE_ENABLED", "1").strip().lower()
+        in ("1", "true", "yes", "on")
+    )
+    answer_cache_size: int = field(default_factory=lambda: _env_int("ANSWER_CACHE_SIZE", 256))
+
     # ---- 上传限制（不是鉴权，是输入校验）----
     allowed_suffixes: tuple[str, ...] = (".txt", ".md", ".pdf")
     max_upload_mb: int = field(default_factory=lambda: _env_int("MAX_UPLOAD_MB", 10))

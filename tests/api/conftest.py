@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from api.cache import CachedEncoder  # noqa: E402
+from api.cache import CachedEncoder  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.registry import Registry  # noqa: E402
 from api.runtime import Runtime, empty_index  # noqa: E402
@@ -33,8 +35,12 @@ def runtime(tmp_path: Path) -> Runtime:
         collection="kb_test",
         top_k=5,
         min_score=0.0,          # 默认关阈值，个别用例自己调
+        # 指向一个不存在的环境变量 → settings.api_key 恒为 None，
+        # 改写/生成都不会真的发请求（生成走 FakeLLM，改写直接原样返回）
+        api_key_env="TEST_NO_SUCH_KEY",
     )
-    encoder = FakeEncoder()
+    # 与生产一致：真模型外面套一层 CachedEncoder（这里是假模型，缓存逻辑相同）
+    encoder = CachedEncoder(FakeEncoder(), max_entries=64)
     store = VectorStore(settings.chroma_dir, collection=settings.collection)
     registry = Registry(settings.db_path)
     return Runtime(
