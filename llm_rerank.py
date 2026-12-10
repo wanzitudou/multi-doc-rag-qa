@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """V5 可选：用大模型做 rerank + 可答性判断。
 
 为什么不用 cross-encoder：
@@ -83,7 +82,7 @@ def _load_cache(path: str) -> dict:
     if not path or not os.path.exists(path):
         return {}
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}

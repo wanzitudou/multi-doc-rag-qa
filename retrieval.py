@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """检索策略层：把「纯向量 / 混合检索 / 可选 rerank」收成**一个入口**。
 
 为什么需要这一层：
@@ -17,8 +16,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Sequence
 
 import rag_core as rag
 

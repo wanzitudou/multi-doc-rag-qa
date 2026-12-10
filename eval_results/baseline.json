@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-09T16:05:19",
+  "generated_at": "2026-12-10T15:22:23",
   "params": {
     "top_k": 5,
-    "min_score": 0.4,
+    "min_score": 0.43,
     "embed_model": "BAAI/bge-small-zh-v1.5",
     "chunk": [
       200,
@@ -16,7 +16,7 @@
       "hit@3": 0.95,
       "hit@5": 1.0,
       "mrr@5": 0.8904,
-      "neg_refused": 3,
+      "neg_refused": 5,
       "pos_refused": 0,
       "ranks": {
         "电池能用多久": 5,
@@ -66,7 +66,7 @@
       "hit@3": 0.875,
       "hit@5": 0.975,
       "mrr@5": 0.8587,
-      "neg_refused": 3,
+      "neg_refused": 5,
       "pos_refused": 0,
       "ranks": {
         "电池能用多久": 5,

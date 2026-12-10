@@ -25,7 +25,7 @@ def _quantile(values: list[float], q: float) -> float:
     if not values:
         return 0.0
     ordered = sorted(values)
-    idx = min(len(ordered) - 1, int(round(q * (len(ordered) - 1))))
+    idx = min(len(ordered) - 1, round(q * (len(ordered) - 1)))
     return ordered[idx]
 
 
@@ -94,7 +94,6 @@ class Metrics:
                 "p99": round(_quantile(latencies, 0.99), 1),
                 "max": round(max(latencies), 1) if latencies else 0.0,
             },
-            "latency_scope": "/ask",
             "latency_scope": "/ask",
             "by_path": {
                 path: {"count": len(values),

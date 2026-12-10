@@ -8,6 +8,8 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+import rag_core as rag
+
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
 
 
@@ -18,7 +20,7 @@ def test_app_renders_without_exception():
     assert not at.exception
     assert [t.value for t in at.title] == ["多文档智能问答"]
     # 侧边栏两个核心参数要按默认值出现，说明配置没被写死
-    assert [s.value for s in at.slider] == [5, 0.4]
+    assert [s.value for s in at.slider] == [rag.DEFAULT_TOP_K, rag.DEFAULT_MIN_SCORE]
 
 
 def test_empty_question_is_rejected():

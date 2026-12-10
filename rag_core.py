@@ -9,8 +9,8 @@ from __future__ import annotations
 import glob
 import os
 import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 # 必须在 import sentence_transformers 之前设置，否则镜像不生效
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
@@ -27,7 +27,13 @@ CHUNK_OVERLAP = 40                            # 重叠窗口上限（实际 12~4
 PACK_UNTIL = 90                               # 当前片段不足这么多字时才允许并入下一块
 MIN_CHUNK_LEN = 30                            # 过短的片段直接丢弃
 DEFAULT_TOP_K = 5
-DEFAULT_MIN_SCORE = 0.40                      # 低于此分数视为"资料中没有"（见 README 的阈值校准）
+# 0.43 是用 eval_refusal_roc.py 在 50 条上扫出来的（2026-12-10，AUC 0.88）：
+#   0.40 → 误拒 0%、漏拒 80%、准确率 84%
+#   0.43 → 误拒 0%、漏拒 60%、准确率 88%
+#   0.4377（贴着最短正样本）→ 误拒 0%、漏拒 50%、准确率 90%，但再往上一点点就误拒
+# 取 0.43 而不是贴着边界的 0.4377：留一点余量，避免依赖/模型微调后突然误拒正常问题。
+# 分数本身分不太开两类，要更严的拒答得靠可答性判断（见 ADR 0002）。
+DEFAULT_MIN_SCORE = 0.43
 
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
 # 实测（2026-12-07）：同一句回答，deepseek-chat 是 57 token / ≈0.67s，
@@ -168,7 +174,7 @@ def load_chunks(folder: str = KNOWLEDGE_DIR,
     """读取文件夹下所有 .txt，切块并保留出处。"""
     chunks: list[Chunk] = []
     for path in sorted(glob.glob(os.path.join(folder, "*.txt"))):
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             content = f.read()
         name = os.path.basename(path)
         for i, text in enumerate(split_text(content, size, overlap, pack_until)):

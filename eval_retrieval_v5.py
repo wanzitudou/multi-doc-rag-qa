@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """RAG V5 评测：40 条正样本 + 10 条负样本。
 
 和 V4 的 `eval_retrieval.py` 相比，这个脚本多了：

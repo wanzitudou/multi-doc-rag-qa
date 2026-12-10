@@ -21,11 +21,12 @@ import json
 import logging
 import time
 import uuid
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
-import rag_core as rag
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+
+import rag_core as rag
 
 from ..auth import require_api_key
 from ..cache import AnswerCache, CachedAnswer

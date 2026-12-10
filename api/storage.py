@@ -11,8 +11,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 
@@ -97,7 +97,7 @@ class VectorStore:
         items: list[dict] = []
         for chunk_id, distance, text, meta in zip(
             result["ids"][0], result["distances"][0],
-            result["documents"][0], result["metadatas"][0],
+            result["documents"][0], result["metadatas"][0], strict=True,
         ):
             meta = meta or {}
             items.append(
@@ -129,7 +129,7 @@ class VectorStore:
                 source=(meta or {}).get("source", "unknown"),
                 index=int((meta or {}).get("index", 0)),
             )
-            for doc, meta in zip(documents, metadatas)
+            for doc, meta in zip(documents, metadatas, strict=True)
         ]
         return rag.Index(model=model, chunks=chunks, embeddings=matrix)
 

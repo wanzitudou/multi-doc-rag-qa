@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """并发压测：给"要不要加 worker / 要不要把检索丢线程池"提供数据，而不是拍脑袋。
 
 三种模式：
@@ -19,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import time
 
 import httpx
@@ -47,7 +47,7 @@ def pct(values: list[float], q: float) -> float:
     if not values:
         return 0.0
     ordered = sorted(values)
-    idx = min(len(ordered) - 1, int(round(q * (len(ordered) - 1))))
+    idx = min(len(ordered) - 1, round(q * (len(ordered) - 1)))
     return ordered[idx]
 
 
@@ -83,10 +83,8 @@ async def interference(url: str, concurrency: int, requests: int) -> tuple[list[
 
         async def probe() -> None:
             while not stop.is_set():
-                try:
+                with contextlib.suppress(Exception):
                     probes.append(await one_health(client, url))
-                except Exception:
-                    pass
                 await asyncio.sleep(0.05)
 
         probe_task = asyncio.create_task(probe())

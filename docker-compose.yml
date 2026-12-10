@@ -10,7 +10,7 @@ services:
         BASE_IMAGE: ${BASE_IMAGE:-python:3.12-slim}
         TORCH_INDEX_URL: ${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cpu}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-}
-    image: multi-doc-rag-api:0.2.0
+    image: multi-doc-rag-api:0.3.0
     ports:
       - "8000:8000"
     # Key 从宿主环境或项目目录下的 .env 读（compose 会自动加载 .env 做变量替换），
@@ -21,7 +21,7 @@ services:
       DATA_DIR: /app/data
       KNOWLEDGE_DIR: /app/knowledge_base
       CHROMA_DIR: /app/data/chroma
-      MIN_SCORE: ${MIN_SCORE:-0.40}
+      MIN_SCORE: ${MIN_SCORE:-0.43}
       # 模型已预热在镜像里，运行期不联网（否则启动要校验 huggingface 附属文件，慢且不稳）
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-1}
       # 单线程编码：不是为了更快（实测无差异），而是避免并发时 12 线程 × N 请求互相抢核

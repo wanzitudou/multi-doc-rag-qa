@@ -13,13 +13,13 @@ BM25 会跟着失效重建——它和向量矩阵必须同源，否则片段顺
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Sequence
 
 import numpy as np
 
 import rag_core as rag
-from retrieval import Retriever, RetrievalResult
+from retrieval import RetrievalResult, Retriever
 
 from .cache import AnswerCache, CachedEncoder
 from .ingest import Encoder
@@ -114,9 +114,6 @@ class Runtime:
         if not history:
             # 没有历史就没有指代可补，连改写函数都不必进（省一次调用、也省一次判断）
             return RewriteResult(question, False, "无历史")
-        if not needs_rewrite(question, history):
-            # 自足问题直接跳过改写：这一步能省 0.4~1.0 秒（改写本身是一次 LLM 调用）
-            return RewriteResult(question, False, "问题已自足")
         if not needs_rewrite(question, history):
             # 自足问题直接跳过改写：这一步能省 0.4~1.0 秒（改写本身是一次 LLM 调用）
             return RewriteResult(question, False, "问题已自足")

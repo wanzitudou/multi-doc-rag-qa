@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from typing import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Sequence
 
 import rag_core as rag
 
@@ -37,9 +37,11 @@ async def stream_answer(
     url = f"{base_url}/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     try:
-        async with httpx.AsyncClient(timeout=60) as client:
-            async with client.stream("POST", url, headers=headers,
-                                     json=_payload(question, hits, model)) as resp:
+        async with (
+            httpx.AsyncClient(timeout=60) as client,
+            client.stream("POST", url, headers=headers,
+                          json=_payload(question, hits, model)) as resp,
+        ):
                 if resp.status_code != 200:
                     body = (await resp.aread()).decode("utf-8", "replace")
                     yield f"API 请求失败（{resp.status_code}）：{body[:200]}"

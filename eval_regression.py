@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """第三阶段：50 条固定回归。
 
 它解决的问题：`eval_retrieval_v5.py` 只是"能跑一次评测"，跑完靠人眼看数字。
@@ -118,6 +117,14 @@ def compare(strategy: str, current: dict, baseline: dict | None) -> list[str]:
         problems.append(
             f"{strategy}.neg_refused 退化：{base_refused} → {current['neg_refused']} "
             f"（容差 {REFUSAL_TOLERANCE}）"
+        )
+    # 误拒也要盯：把阈值调高会让漏拒变少，但可能开始拒绝正常问题。
+    # 这条是 ROC 分析（eval_refusal_roc.py）逼出来的——只盯漏拒会奖励"过度拒答"。
+    base_pos_refused = baseline.get("pos_refused", 0)
+    if current["pos_refused"] > base_pos_refused + REFUSAL_TOLERANCE:
+        problems.append(
+            f"{strategy}.pos_refused 退化：{base_pos_refused} → {current['pos_refused']} "
+            f"（容差 +{REFUSAL_TOLERANCE}）"
         )
     return problems
 

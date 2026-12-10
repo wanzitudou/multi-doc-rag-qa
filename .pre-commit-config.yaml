@@ -1,0 +1,16 @@
+# 本地钩子：`pip install pre-commit && pre-commit install`
+# CI 里跑的是同一套规则（ruff + pytest），所以本地过了基本就等于 CI 过了。
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=200]

@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from api.main import create_app
 from api.runtime import Runtime
-from tests.api.test_api import parse_sse, upload
+from tests.api.test_api import parse_sse
 
 KEY = "test-key-123"
 

@@ -17,7 +17,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from api.cache import CachedEncoder  # noqa: E402
-from api.cache import CachedEncoder  # noqa: E402
 from api.main import create_app  # noqa: E402
 from api.registry import Registry  # noqa: E402
 from api.runtime import Runtime, empty_index  # noqa: E402

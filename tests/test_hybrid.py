@@ -16,7 +16,6 @@ class FakeModel:
     def encode(self, texts, normalize_embeddings=False, show_progress_bar=False, batch_size=32):
         vectors = []
         for text in texts:
-            lowered = text.lower()
             if "天气" in text:
                 vectors.append([0.0, 0.0, 1.0])
             else:

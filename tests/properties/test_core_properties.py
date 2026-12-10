@@ -39,7 +39,7 @@ def chunk_lists(draw, min_size=0, max_size=12):
     texts = draw(st.lists(chunk_text, min_size=min_size, max_size=max_size))
     sources = draw(st.lists(st.sampled_from(["a.txt", "b.txt", "c.txt"]),
                             min_size=len(texts), max_size=len(texts)))
-    return [rag.Chunk(text=t, source=s, index=i) for i, (t, s) in enumerate(zip(texts, sources))]
+    return [rag.Chunk(text=t, source=s, index=i) for i, (t, s) in enumerate(zip(texts, sources, strict=True))]
 
 
 def build_index(chunks):

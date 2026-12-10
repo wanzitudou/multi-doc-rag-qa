@@ -18,6 +18,13 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def rag_default_min_score() -> float:
+    """默认阈值取自 rag_core（0.44，ROC 选点结果），避免两处各写一个数字。"""
+    import rag_core as rag
+
+    return rag.DEFAULT_MIN_SCORE
+
+
 def _env_float(name: str, default: float) -> float:
     try:
         return float(os.getenv(name, ""))
@@ -41,7 +48,7 @@ class Settings:
     collection: str = os.getenv("CHROMA_COLLECTION", "kb_main")
     embed_model: str = os.getenv("EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
     top_k: int = field(default_factory=lambda: _env_int("TOP_K", 5))
-    min_score: float = field(default_factory=lambda: _env_float("MIN_SCORE", 0.40))
+    min_score: float = field(default_factory=lambda: _env_float("MIN_SCORE", rag_default_min_score()))
 
     # ---- 检索策略（第三阶段）----
     # 默认纯向量：50 条评测里它比 hybrid 高（hit@1 82.5 vs 80），保持默认即最优。

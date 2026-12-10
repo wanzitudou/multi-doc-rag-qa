@@ -1,0 +1,49 @@
+[project]
+name = "multi-doc-rag-qa"
+version = "0.3.0"
+description = "多文档 RAG 问答：手写检索内核 + FastAPI + 50 条回归 + 属性测试"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[project.urls]
+Repository = "https://github.com/wanzitudou/multi-doc-rag-qa"
+
+# 依赖以 requirements-*.txt 为准（分层原因见注释）：
+# core = 网页演示与内核；api = 后端；两者分开是为了云端 Demo 不必装 chromadb。
+# 这里不重复列依赖，避免两处版本漂移。
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = [".venv", "data", "eval_results", "__pycache__", ".workbuddy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "C4", "PIE"]
+ignore = [
+    "E501",   # 中文注释与长 URL 不强行断行
+    "RUF001", "RUF002", "RUF003",  # 全角标点在中文字符串里是正常写法
+]
+
+[tool.ruff.lint.per-file-ignores]
+# 测试里允许"断言抛异常"、多 with、mutable default 这类写法
+"tests/*" = ["B017", "SIM117", "RUF012", "B011"]
+# 实验/评测脚本里有大量 print 与显式循环，语义清晰优先
+"eval_*.py" = ["T201"]
+"bench_api.py" = ["T201"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["api", "rag_core", "retrieval", "hybrid_retrieval", "llm_rerank"]
+branch = false
+omit = ["*/__init__.py"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true
+# 2026-12-10 实测 87%；留 7 个点缓冲，避免正常重构误伤 CI
+fail_under = 80

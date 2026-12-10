@@ -18,12 +18,11 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
+from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from fastapi.testclient import TestClient
 
 from api.cache import AnswerCache, CachedEncoder
 from api.main import create_app
@@ -42,14 +41,14 @@ doc_st = st.text(alphabet=st.characters(blacklist_categories=("Cs",), max_codepo
 
 
 def make_client(tmp_path: Path, **overrides) -> tuple[TestClient, Runtime, FakeLLM]:
-    base = dict(
-        data_dir=tmp_path / "data",
-        knowledge_dir=tmp_path / "kb",
-        collection="prop",
-        top_k=5,
-        min_score=0.0,
-        api_key_env="TEST_NO_SUCH_KEY",
-    )
+    base = {
+        "data_dir": tmp_path / "data",
+        "knowledge_dir": tmp_path / "kb",
+        "collection": "prop",
+        "top_k": 5,
+        "min_score": 0.0,
+        "api_key_env": "TEST_NO_SUCH_KEY",
+    }
     base.update(overrides)          # 允许调用方覆盖 min_score / api_keys 等
     settings = Settings(**base)
     encoder = CachedEncoder(FakeEncoder(), max_entries=64)
@@ -166,7 +165,7 @@ def test_blank_file_is_rejected(tmp_path_factory, blob):
 @settings(max_examples=15, deadline=None, suppress_health_check=NO_FIXTURE)
 @given(name=st.text(min_size=1, max_size=30), doc=doc_st)
 def test_uploaded_filename_is_sanitized(tmp_path_factory, name, doc):
-    client, runtime, _ = make_client(tmp_path_factory.mktemp("name"))
+    client, _, _ = make_client(tmp_path_factory.mktemp("name"))
     with client:
         resp = upload(client, name.replace("/", "_"), doc)
     if resp.status_code != 200:

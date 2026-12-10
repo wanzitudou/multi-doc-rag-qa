@@ -17,7 +17,7 @@ import hashlib
 import re
 import uuid
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 import rag_core as rag
 
