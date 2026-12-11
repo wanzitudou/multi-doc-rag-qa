@@ -1,0 +1,151 @@
+{
+  "generated_at": "2026-12-11T14:21:59+08:00",
+  "url": "http://127.0.0.1:8000",
+  "mode": "refuse",
+  "requests_per_level": 64,
+  "repeat": 3,
+  "chunks": 17198,
+  "question": "今天天气怎么样",
+  "unique_question": false,
+  "cache_note": "unique_question=false：同一问题重复提问，除首个请求外会被回答缓存直接回放",
+  "note": "对照组：同一问题重复提问，除首个请求外命中 AnswerCache 直接回放（不编码、不检索），用于和 unique 口径区分；宿主同样同时运行 Dify 全套容器",
+  "summary": [
+    {
+      "concurrency": 1,
+      "runs": 3,
+      "rps_median": 16.45,
+      "p50_ms_median": 59.75,
+      "p95_ms_median": 67.94,
+      "rps_min": 16.38,
+      "rps_max": 16.82
+    },
+    {
+      "concurrency": 4,
+      "runs": 3,
+      "rps_median": 58.53,
+      "p50_ms_median": 63.99,
+      "p95_ms_median": 77.08,
+      "rps_min": 57.96,
+      "rps_max": 59.59
+    },
+    {
+      "concurrency": 8,
+      "runs": 3,
+      "rps_median": 62.92,
+      "p50_ms_median": 99.53,
+      "p95_ms_median": 192.37,
+      "rps_min": 57.21,
+      "rps_max": 63.92
+    }
+  ],
+  "results": [
+    {
+      "name": "refuse c=1 #1",
+      "requests": 64,
+      "wall_s": 3.89,
+      "rps": 16.45,
+      "p50_ms": 59.75,
+      "p95_ms": 67.94,
+      "p99_ms": 70.26,
+      "max_ms": 108.21,
+      "concurrency": 1,
+      "repeat": 1
+    },
+    {
+      "name": "refuse c=1 #2",
+      "requests": 64,
+      "wall_s": 3.908,
+      "rps": 16.38,
+      "p50_ms": 60.5,
+      "p95_ms": 70.04,
+      "p99_ms": 72.65,
+      "max_ms": 77.23,
+      "concurrency": 1,
+      "repeat": 2
+    },
+    {
+      "name": "refuse c=1 #3",
+      "requests": 64,
+      "wall_s": 3.804,
+      "rps": 16.82,
+      "p50_ms": 59.24,
+      "p95_ms": 64.11,
+      "p99_ms": 66.1,
+      "max_ms": 67.85,
+      "concurrency": 1,
+      "repeat": 3
+    },
+    {
+      "name": "refuse c=4 #1",
+      "requests": 64,
+      "wall_s": 1.104,
+      "rps": 57.96,
+      "p50_ms": 65.13,
+      "p95_ms": 78.9,
+      "p99_ms": 87.08,
+      "max_ms": 126.05,
+      "concurrency": 4,
+      "repeat": 1
+    },
+    {
+      "name": "refuse c=4 #2",
+      "requests": 64,
+      "wall_s": 1.074,
+      "rps": 59.59,
+      "p50_ms": 63.59,
+      "p95_ms": 76.89,
+      "p99_ms": 82.62,
+      "max_ms": 83.24,
+      "concurrency": 4,
+      "repeat": 2
+    },
+    {
+      "name": "refuse c=4 #3",
+      "requests": 64,
+      "wall_s": 1.093,
+      "rps": 58.53,
+      "p50_ms": 63.99,
+      "p95_ms": 77.08,
+      "p99_ms": 89.13,
+      "max_ms": 90.71,
+      "concurrency": 4,
+      "repeat": 3
+    },
+    {
+      "name": "refuse c=8 #1",
+      "requests": 64,
+      "wall_s": 1.001,
+      "rps": 63.92,
+      "p50_ms": 99.53,
+      "p95_ms": 192.37,
+      "p99_ms": 340.73,
+      "max_ms": 728.14,
+      "concurrency": 8,
+      "repeat": 1
+    },
+    {
+      "name": "refuse c=8 #2",
+      "requests": 64,
+      "wall_s": 1.017,
+      "rps": 62.92,
+      "p50_ms": 100.61,
+      "p95_ms": 251.06,
+      "p99_ms": 538.52,
+      "max_ms": 622.77,
+      "concurrency": 8,
+      "repeat": 2
+    },
+    {
+      "name": "refuse c=8 #3",
+      "requests": 64,
+      "wall_s": 1.119,
+      "rps": 57.21,
+      "p50_ms": 86.0,
+      "p95_ms": 169.05,
+      "p99_ms": 989.49,
+      "max_ms": 1097.06,
+      "concurrency": 8,
+      "repeat": 3
+    }
+  ]
+}

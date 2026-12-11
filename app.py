@@ -70,7 +70,8 @@ with st.sidebar:
         index=0,
         format_func=lambda s: "向量（默认）" if s == "vector" else "混合（向量 + BM25）",
         help="hybrid 会额外建 BM25 索引，专有名词/型号更容易命中；"
-             "在 50 条评测上它比纯向量略低（hit@1 80% vs 82.5%），所以默认不开。",
+             "旧库 50 条上它比纯向量略低（hit@1 80% vs 82.5%），"
+             "新库 20 条正例也没赢（8/12 vs 10/12），所以默认不开。",
     )
     show_sources = st.toggle("显示检索来源", value=True)
     st.divider()

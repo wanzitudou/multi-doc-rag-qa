@@ -30,7 +30,7 @@ services:
     volumes:
       # 为什么默认用**命名卷**而不是 ./data：Windows 上把宿主目录 bind mount 进来，
       # SQLite 每次 fsync 都要走 9p/gRPC-FUSE，实测吞吐差一倍多（见 README 性能一节）：
-      #   bind mount 27 RPS / p95 443ms，命名卷 41 RPS / p95 188ms（均含 78 个片段的真实检索）。
+      #   旧库（78 片段）bind mount 27 RPS / p95 443ms，命名卷 41 RPS / p95 188ms。
       # 需要直接在资源管理器里看向量库时，改成下面注释那行即可。
       - chroma-data:/app/data
       # - ./data:/app/data
@@ -80,7 +80,7 @@ services:
       - ./retrieval.py:/app/retrieval.py:ro
       - ./hybrid_retrieval.py:/app/hybrid_retrieval.py:ro
       - ./llm_rerank.py:/app/llm_rerank.py:ro
-      # 索引缓存：编码一次落盘，之后冷启动 mmap 载入（612s → 亚秒级）
+      # 索引缓存：编码一次落盘，之后冷启动 mmap 载入（612s → 约 1.3~1.5s）
       - index-cache:/app/data/index_cache
     working_dir: /app
     command:

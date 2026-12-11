@@ -51,7 +51,7 @@ class Settings:
     min_score: float = field(default_factory=lambda: _env_float("MIN_SCORE", rag_default_min_score()))
 
     # ---- 检索策略（第三阶段）----
-    # 默认纯向量：50 条评测里它比 hybrid 高（hit@1 82.5 vs 80），保持默认即最优。
+    # 默认纯向量：旧库 50 条 hit@1 82.5 vs 80、新库 20 条正例 10/12 vs 8/12，保持默认即最优。
     retrieval_strategy: str = os.getenv("RETRIEVAL_STRATEGY", "vector")
     # rerank 要每题多花约 950 token，默认关；打开后按 query 缓存，重复问题不再计费。
     rerank_enabled: bool = field(

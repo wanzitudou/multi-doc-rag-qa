@@ -2,8 +2,9 @@
 # 分层的原因：单元测试与 CI 不需要 2GB 的 torch，只装 core 就能跑；
 # Docker 构建也按"先 core、后重包"的顺序做层缓存，改业务代码不用重新装 torch。
 #
-# 验证环境：Windows 11 + Python 3.11.17 与 3.12.15，两个全新 venv 各自从零安装，
-# 并跑通单测（31 passed）与 50 条评测（82.5/95.0/100，与已提交 JSON 一致）。
+# 验证环境：Windows 11 + Python 3.11.17 与 3.12.15，两个全新 venv 各自从零安装。
+# 依赖解析由 CI 的 `pip install --dry-run -r requirements.txt` 持续校验；
+# 单测（131 passed）与新库 20 条评测在 3.12 venv 上跑通（见 README / CHANGELOG）。
 # 三份材料都要求"注明 Python 3.11"，所以 numpy 压在 2.2.x（支持 3.10–3.13），
 # 而不是最新的 2.5——后者要求 >=3.12，会让 .devcontainer 的 3.11 镜像装不上。
 #

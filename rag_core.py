@@ -21,8 +21,9 @@ EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
 FALLBACK_MODEL = "all-MiniLM-L6-v2"          # 中文模型下载失败时的兜底
 
 KNOWLEDGE_DIR = os.getenv("KNOWLEDGE_DIR", "knowledge_base")
-# 下面三个参数由 eval_retrieval.py 在 15 条评测问题上比出来的（见 README「参数是怎么定的」）：
-# 200/40/90 这组 hit@1 = 80%、hit@5 = 100%，优于 300/50 和 400/60 两组。
+# 下面三个参数是在**旧库**（4 篇产品文档 / 78 片段）上比出来的，对比脚本 `eval_retrieval.py`
+# 已随旧语料删除，结论保留在 README「参数是怎么定的」：
+# 200/40/90 这组 hit@1 = 80%、hit@5 = 100%，优于 300/50 和 400/60 两组。换库后沿用同一组参数。
 CHUNK_SIZE = 200                              # 切块的"目标"字数：整句优先，超长句宁可超也不拆句
 CHUNK_OVERLAP = 40                            # 重叠窗口上限（实际 12~40 字，见 split_text 注释）
 PACK_UNTIL = 90                               # 当前片段不足这么多字时才允许并入下一块
@@ -36,7 +37,7 @@ DEFAULT_TOP_K = 5
 # 样本仅 20 条，若后续评测集扩大应重跑 ROC 再定（见 ADR 0002）。
 DEFAULT_MIN_SCORE = 0.60
 # 索引缓存目录：编码结果只取决于「文件+切块参数+模型」，没理由每次启动重算。
-# 448 篇 → 17198 片段，单线程编码 612s；缓存命中后 mmap 载入 <0.1s。
+# 448 篇 → 17198 片段，单线程编码 612s；缓存命中后 mmap 载入约 1.3~1.5s。
 INDEX_CACHE_DIR = os.getenv("INDEX_CACHE_DIR", os.path.join("data", "index_cache"))
 
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
